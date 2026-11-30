@@ -1,0 +1,66 @@
+# Deployment
+
+## Prerequisites
+
+- Python 3.12+
+- Node.js 22+
+- PostgreSQL 15+ for production
+- TLS termination at a trusted reverse proxy
+
+## Backend
+
+```bash
+cd backend
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# edit .env, then:
+alembic upgrade head
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8010
+```
+
+Production settings:
+
+```dotenv
+APP_ENV=production
+AUTO_CREATE_SCHEMA=false
+DATABASE_URL=postgresql+asyncpg://...
+ALLOW_PUBLIC_REGISTRATION=false
+SESSION_COOKIE_SECURE=true
+EXPOSE_DEV_TOKENS=false
+CORS_ORIGINS=https://your-frontend.example
+APP_BASE_URL=https://your-frontend.example
+```
+
+Create the first administrator with the `BOOTSTRAP_ADMIN_*` variables on the
+first run, then remove the password from the environment and rotate it.
+
+## Frontend
+
+```bash
+cd frontend
+npm ci
+NEXT_PUBLIC_API_BASE_URL=https://api.example.com/api/v1 npm run build
+npm run start
+```
+
+`NEXT_PUBLIC_API_BASE_URL` is inlined at build time.
+
+## Docker Compose
+
+`docker-compose.yml` and Dockerfiles are provided for local evaluation. They
+were **not built in this environment because Docker is unavailable**. Validate
+them before production use. The compose file uses SQLite on a named volume and
+runs migrations at container start; for production use PostgreSQL and a
+separate migration job.
+
+## Operational checklist
+
+- Terminate TLS and forward only HTTPS.
+- Keep provider keys and database credentials in a secret manager.
+- Run migrations before deploying new application versions.
+- Back up the database and test restores.
+- Monitor `/api/v1/system/ready`, error rates, and provider failure rates.
+- Configure edge rate limiting in addition to application quotas.
+- Review privacy, terms, age assurance, and provider policies before public use.

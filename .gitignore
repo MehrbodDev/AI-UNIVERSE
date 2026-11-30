@@ -31,10 +31,14 @@ Thumbs.db
 
 # Local data
 storage/backups/
+*.db
+*.sqlite3
 
 # Test and coverage
 .pytest_cache/
 .coverage
+test-results/
+playwright-report/
 
 # Local security review (never commit)
 provider_security_review.txt

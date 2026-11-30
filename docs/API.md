@@ -1,0 +1,89 @@
+# API
+
+Interactive documentation is available at `/docs` and the OpenAPI schema at
+`/openapi.json`. Legacy `/api` endpoints remain for backward compatibility.
+
+## Versioned API (`/api/v1`)
+
+### System
+
+| Method | Path | Auth |
+| --- | --- | --- |
+| GET | `/system/info` | Public |
+| GET | `/system/health` | Public |
+| GET | `/system/ready` | Public |
+
+### Authentication
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/auth/register` | Server-enforced 18+ policy |
+| POST | `/auth/login` | Sets session + CSRF cookies |
+| POST | `/auth/logout` | CSRF required |
+| GET | `/auth/me` | Session required |
+| POST | `/auth/password/forgot` | Always accepted; dev token only if enabled |
+| POST | `/auth/password/reset` | Single-use token |
+| POST | `/auth/email/verify` | Single-use token |
+| POST | `/auth/email/resend` | Session + CSRF |
+
+### Conversations
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/conversations` | `module`, `search`, `limit`, `offset` |
+| POST | `/conversations` | CSRF |
+| GET | `/conversations/{id}` | Owner only |
+| PATCH | `/conversations/{id}` | Title, providers, archive |
+| DELETE | `/conversations/{id}` | Owner only |
+| POST | `/conversations/{id}/messages` | 1–5 providers; Chat/Arena need 2+ |
+| POST | `/conversations/{id}/messages/{message_id}/retry` | Re-runs a user message |
+
+### Providers and usage
+
+| Method | Path |
+| --- | --- |
+| GET | `/providers` |
+| GET | `/providers/{id}` |
+| GET | `/usage` |
+| GET | `/usage/records` |
+
+### Knowledge base
+
+| Method | Path |
+| --- | --- |
+| GET | `/knowledge/documents` |
+| POST | `/knowledge/documents` (multipart, CSRF) |
+| DELETE | `/knowledge/documents/{id}` |
+| POST | `/knowledge/ask` |
+
+### Agents
+
+| Method | Path |
+| --- | --- |
+| GET/POST | `/agents` |
+| GET/PATCH/DELETE | `/agents/{id}` |
+| POST | `/agents/{id}/run` |
+
+### Account
+
+| Method | Path |
+| --- | --- |
+| GET/PATCH | `/account` |
+| POST | `/account/password` |
+| GET/PATCH | `/account/preferences` |
+| GET | `/account/sessions` |
+| DELETE | `/account/sessions/{id}` |
+| POST | `/account/sessions/revoke-others` |
+| GET | `/account/export` |
+| DELETE | `/account` |
+
+### Administration
+
+| Method | Path |
+| --- | --- |
+| GET | `/admin/users` |
+| PATCH | `/admin/users/{id}` |
+| GET | `/admin/usage` |
+
+All errors include a safe `detail` value. Validation errors are sanitized and
+include a `request_id` header on responses.
