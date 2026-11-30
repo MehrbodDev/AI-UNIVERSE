@@ -1,0 +1,117 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const password = "StrongPass123";
+
+function uniqueEmail(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.com`;
+}
+
+async function register(page: Page, email: string) {
+  await page.goto("/register");
+
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[autocomplete="nickname"]').fill("E2E User");
+  await page.locator('input[type="date"]').fill("2000-01-01");
+  await page.locator('input[autocomplete="new-password"]').fill(password);
+  await page.getByRole("checkbox").nth(0).check();
+  await page.getByRole("checkbox").nth(1).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  await expect(page).toHaveURL("http://127.0.0.1:3000/");
+  await expect(page.getByText("AI Workspace", { exact: true })).toBeVisible();
+}
+
+async function login(page: Page, email: string) {
+  await page.goto("/login");
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("http://127.0.0.1:3000/");
+}
+
+test("registration is server-enforced and grants a private dashboard", async ({
+  page,
+}) => {
+  const email = uniqueEmail("adult");
+  await register(page, email);
+
+  await expect(page.getByText(email).first()).toBeVisible();
+  await expect(page.getByText(/1 registered/)).toBeVisible();
+});
+
+test("a conversation is created, compared, and persists after reload", async ({
+  page,
+}) => {
+  const email = uniqueEmail("chat");
+  await register(page, email);
+
+  await page.goto("/chat");
+  await expect(page.getByText("Start a multi-provider conversation")).toBeVisible();
+
+  const composer = page.getByPlaceholder("Message AI UNIVERSE...");
+  await composer.fill("Hello from the browser test");
+
+  const sendButton = page.getByRole("button", { name: "Send", exact: true });
+  await expect(sendButton).toBeEnabled();
+  await sendButton.click();
+
+  await expect(
+    page.getByText("Hello! This is the AI UNIVERSE Mock Provider."),
+  ).toBeVisible();
+  await expect(page.getByText("Provider is not registered or available.")).toBeVisible();
+
+  await page.reload();
+
+  await expect(
+    page.getByText("Hello! This is the AI UNIVERSE Mock Provider."),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator("p")
+      .filter({ hasText: "Hello from the browser test" })
+      .first(),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await page.goto("/chat");
+  await expect(page.getByText("Sign in required")).toBeVisible();
+
+  await login(page, email);
+  await page.goto("/chat");
+  await expect(
+    page
+      .locator("p")
+      .filter({ hasText: "Hello from the browser test" })
+      .first(),
+  ).toBeVisible();
+});
+
+test("arena compares providers and account settings persist", async ({
+  page,
+}) => {
+  const email = uniqueEmail("arena");
+  await register(page, email);
+
+  await page.goto("/arena");
+  await page
+    .getByPlaceholder(
+      "Prompt every selected provider with the same message...",
+    )
+    .fill("Compare providers");
+  const sendButton = page.getByRole("button", { name: "Send", exact: true });
+  await expect(sendButton).toBeEnabled();
+  await sendButton.click();
+  await expect(page.getByText(/provider response\(s\)/)).toBeVisible();
+
+  await page.goto("/settings");
+  await page.locator('input[type="number"]').fill("30");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
+
+  await page.reload();
+  await expect(page.locator('input[type="number"]')).toHaveValue("30");
+
+  await page.goto("/account");
+  await expect(page.getByText("Active sessions")).toBeVisible();
+  await expect(page.getByText("Current session")).toBeVisible();
+});

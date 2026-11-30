@@ -1,21 +1,17 @@
 # AI UNIVERSE — Frontend
 
-The AI UNIVERSE frontend is a Next.js application that provides the platform dashboard and the starting point for its AI workspace modules.
+Next.js 16 App Router application for the AI UNIVERSE multi-provider workspace.
 
 ## Requirements
 
-- Node.js LTS
+- Node.js 22+
 - npm
 
-## Install dependencies
+## Setup
 
-```powershell
+```bash
 npm ci
-```
-
-## Development server
-
-```powershell
+cp .env.example .env.local
 npm run dev
 ```
 
@@ -23,41 +19,64 @@ Open `http://localhost:3000`.
 
 ## Backend connection
 
-The dashboard and the `/chat` workspace share one configurable API base URL.
-Copy `.env.example` to `.env.local` and adjust it if the backend runs elsewhere:
+All requests use one configurable base URL:
 
 ```dotenv
-NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010/api
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010/api/v1
 ```
 
-The default is `http://127.0.0.1:8010/api`. Values prefixed with `NEXT_PUBLIC_`
-are inlined at build time, so set them before running `npm run build`.
+The value is inlined at build time, so set it before `npm run build`. The
+backend must allow the frontend origin in `CORS_ORIGINS`.
 
-Start the backend separately from the `backend` directory. If the backend is
-not running, the dashboard reports the connection as offline.
+## Routes
 
-## Available scripts
+| Route | Purpose |
+| --- | --- |
+| `/` | Live dashboard and workspace navigation |
+| `/chat` | Persistent multi-provider conversations |
+| `/arena` | Side-by-side provider comparison |
+| `/research` | Research sessions with source honesty prompts |
+| `/classroom` | Tutoring and study sessions |
+| `/code-studio` | Code explanation and review (no execution) |
+| `/knowledge` | Text document upload, search, and grounded questions |
+| `/creative` | Text-based creative sessions |
+| `/agents` | Controlled agent configuration and runs |
+| `/settings` | Preferences, retention, privacy, limits |
+| `/account` | Profile, sessions, password, export, deletion |
+| `/login`, `/register` | Authentication |
+| `/forgot-password`, `/verify-email` | Token flows |
+
+## Scripts
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start the local development server |
-| `npm run lint` | Run ESLint |
-| `npm run typecheck` | Generate route types and run TypeScript checks |
-| `npm run build` | Create a production build |
-| `npm run start` | Start the production server |
+| `npm run dev` | Development server |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Generate route types and run `tsc --noEmit` |
+| `npm run build` | Production build |
+| `npm run start` | Production server |
+| `npm run test:e2e` | Playwright Chromium journeys |
 
-## Current scope
+## Implementation notes
 
-The dashboard links to the `/chat` workspace, which compares responses from the
-selected providers and displays live provider lifecycle status. Most other
-workspace modules remain interface placeholders. The backend currently exposes a
-mock provider; no real cloud AI provider is connected.
+- `src/components/AuthProvider.tsx` restores the session from `/api/v1/auth/me`.
+- `src/lib/api.ts` adds the CSRF header from the `aiu_csrf` cookie for
+  state-changing requests and sanitizes API errors.
+- `src/components/AppShell.tsx` gates protected routes and provides responsive
+  navigation.
+- `src/components/ConversationWorkspace.tsx` powers Chat, Arena, Research,
+  Classroom, Code Studio, and Creative Studio.
+- Agent execution and document uploads are functional but intentionally
+  tool-free; the frontend never claims server code execution.
+- Provider status is shown honestly from the backend; unavailable providers can
+  still be selected to exercise error isolation.
 
-Provider integrations must be reviewed for official API access, terms, age and regional requirements before being enabled.
+## Verification
 
-## Technology
-
-- Next.js App Router
-- React
-- TypeScript
-- Tailwind CSS
+```bash
+npm run typecheck
+npm run lint
+npm run build
+npx playwright install --with-deps chromium
+E2E_BACKEND_PYTHON=python npm run test:e2e
+```
