@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+
+import { apiUrl } from "@/lib/api";
 
 interface HealthResponse {
   status: string;
@@ -8,14 +11,78 @@ interface HealthResponse {
   message: string;
 }
 
+interface RegisteredProvider {
+  name: string;
+  model: string;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseRegisteredProviders(value: unknown): RegisteredProvider[] {
+  if (!isObject(value) || !Array.isArray(value.providers)) {
+    return [];
+  }
+
+  return value.providers.flatMap((item) => {
+    if (
+      !isObject(item) ||
+      typeof item.name !== "string" ||
+      !item.name.trim() ||
+      typeof item.model !== "string"
+    ) {
+      return [];
+    }
+
+    return [{ name: item.name, model: item.model }];
+  });
+}
+
+function parseCatalogTotal(value: unknown): number | null {
+  if (
+    !isObject(value) ||
+    typeof value.total !== "number" ||
+    !Number.isInteger(value.total)
+  ) {
+    return null;
+  }
+
+  return value.total;
+}
+
+async function fetchOptionalJson(
+  url: string,
+  signal: AbortSignal,
+): Promise<unknown> {
+  try {
+    const response = await fetch(url, {
+      cache: "no-store",
+      signal,
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    return await response.json();
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw error;
+    }
+
+    return null;
+  }
+}
+
 const modules = [
   {
     name: "AI Chat",
-    description: "AI chat interface prototype; live provider integrations are not connected",
+    description: "Compare responses from multiple AI providers",
     icon: "message",
     iconClasses: "bg-blue-500/10 text-blue-300",
     status: "Prototype",
-    href: "#ai-chat",
+    href: "/chat",
   },
   {
     name: "AI Arena",
@@ -77,7 +144,7 @@ const modules = [
 
 const navigation = [
   { name: "Dashboard", icon: "grid", href: "#dashboard" },
-  { name: "AI Chat", icon: "message", href: "#ai-chat" },
+  { name: "AI Chat", icon: "message", href: "/chat" },
   { name: "AI Arena", icon: "arena", href: "#ai-arena" },
   { name: "Research Lab", icon: "search", href: "#research" },
   { name: "AI Classroom", icon: "book", href: "#classroom" },
@@ -126,6 +193,10 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 
 export default function Home() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [registeredProviders, setRegisteredProviders] = useState<
+    RegisteredProvider[] | null
+  >(null);
+  const [catalogTotal, setCatalogTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [checkKey, setCheckKey] = useState(0);
@@ -137,19 +208,32 @@ export default function Home() {
       setLoading(true);
       setError("");
       setHealth(null);
+      setRegisteredProviders(null);
+      setCatalogTotal(null);
 
       try {
-        const response = await fetch("http://127.0.0.1:8010/api/health", {
-          signal: controller.signal,
-          cache: "no-store",
-        });
+        const [healthResponse, registeredData, catalogData] = await Promise.all([
+          fetch(apiUrl("/health"), {
+            signal: controller.signal,
+            cache: "no-store",
+          }),
+          fetchOptionalJson(apiUrl("/providers"), controller.signal),
+          fetchOptionalJson(apiUrl("/providers/catalog"), controller.signal),
+        ]);
 
-        if (!response.ok) {
-          throw new Error(`HTTP Error: ${response.status}`);
+        if (controller.signal.aborted) {
+          return;
         }
 
-        const data: HealthResponse = await response.json();
+        if (!healthResponse.ok) {
+          throw new Error(`HTTP Error: ${healthResponse.status}`);
+        }
+
+        const data: HealthResponse = await healthResponse.json();
+
         setHealth(data);
+        setRegisteredProviders(parseRegisteredProviders(registeredData));
+        setCatalogTotal(parseCatalogTotal(catalogData));
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
           return;
@@ -169,6 +253,29 @@ export default function Home() {
   }, [checkKey]);
 
   const backendOnline = Boolean(health);
+
+  const providerStatusLabel = !backendOnline
+    ? loading
+      ? "Checking"
+      : "Offline"
+    : registeredProviders === null
+      ? "Unavailable"
+      : registeredProviders.length === 0
+        ? "None registered"
+        : `${registeredProviders.length} registered`;
+
+  const providerStatusClass = !backendOnline
+    ? loading
+      ? "text-yellow-400"
+      : "text-red-400"
+    : registeredProviders === null
+      ? "text-yellow-400"
+      : "text-emerald-400";
+
+  const providerCardClass =
+    registeredProviders !== null && registeredProviders.length > 0
+      ? "text-emerald-400"
+      : "text-slate-300";
 
   return (
     <main id="dashboard" className="min-h-screen bg-[#080b14] text-white">
@@ -194,7 +301,7 @@ export default function Home() {
 
             <nav className="space-y-1">
               {navigation.map((item, index) => (
-                <a
+                <Link
                   key={item.name}
                   href={item.href}
                   className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${
@@ -208,7 +315,7 @@ export default function Home() {
                   {index === 0 && (
                     <span className="ml-auto h-1.5 w-1.5 rounded-full bg-blue-400" />
                   )}
-                </a>
+                </Link>
               ))}
             </nav>
           </div>
@@ -237,7 +344,9 @@ export default function Home() {
 
               <div className="mt-3 flex items-center justify-between text-xs">
                 <span className="text-slate-400">AI providers</span>
-                <span className="text-slate-500">Not connected</span>
+                <span className={providerStatusClass}>
+                  {providerStatusLabel}
+                </span>
               </div>
             </div>
 
@@ -315,13 +424,22 @@ export default function Home() {
                   in one place.
                 </p>
 
-                <a
-                  href="#modules"
-                  className="mt-7 inline-flex items-center gap-2 rounded-xl bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-400"
-                >
-                  Explore Workspace
-                  <Icon name="arrow" size={16} />
-                </a>
+                <div className="mt-7 flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/chat"
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-400"
+                  >
+                    Open AI Chat
+                    <Icon name="arrow" size={16} />
+                  </Link>
+
+                  <a
+                    href="#modules"
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.06]"
+                  >
+                    Explore Workspace
+                  </a>
+                </div>
               </div>
             </section>
 
@@ -368,17 +486,29 @@ export default function Home() {
 
                 <div className="rounded-2xl border border-white/[0.07] bg-[#101727] p-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-400">AI Provider</span>
+                    <span className="text-sm text-slate-400">AI Providers</span>
                     <Icon name="bot" size={20} />
                   </div>
 
-                  <p className="mt-4 text-2xl font-bold text-blue-300">
-                    Not connected
+                  <p className={`mt-4 text-2xl font-bold ${providerCardClass}`}>
+                    {providerStatusLabel}
                   </p>
 
-                  <p className="mt-2 text-xs text-slate-500">
-                    11 providers planned · integrations unverified
+                  <p className="mt-2 text-xs leading-5 text-slate-500">
+                    {registeredProviders && registeredProviders.length > 0
+                      ? registeredProviders
+                          .map((provider) => provider.name)
+                          .join(", ")
+                      : backendOnline
+                        ? "No runtime providers are registered."
+                        : "Start the backend to load provider status."}
                   </p>
+
+                  {catalogTotal !== null && (
+                    <p className="mt-1 text-[10px] text-slate-600">
+                      {catalogTotal} providers tracked in the catalog
+                    </p>
+                  )}
                 </div>
 
                 <div className="rounded-2xl border border-white/[0.07] bg-[#101727] p-5 sm:col-span-2 xl:col-span-1">
@@ -421,9 +551,13 @@ export default function Home() {
 
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {modules.map((module) => (
-                  <a
+                  <Link
                     key={module.name}
-                    id={module.href.replace("#", "")}
+                    id={
+                      module.href.startsWith("#")
+                        ? module.href.slice(1)
+                        : undefined
+                    }
                     href={module.href}
                     className="group rounded-2xl border border-white/[0.07] bg-[#101727] p-5 transition duration-200 hover:-translate-y-1 hover:border-blue-400/30 hover:bg-[#141e32]"
                   >
@@ -447,7 +581,7 @@ export default function Home() {
                       </span>
                       <Icon name="arrow" size={15} />
                     </div>
-                  </a>
+                  </Link>
                 ))}
               </div>
             </section>

@@ -168,6 +168,9 @@ The current frontend includes a multi-provider testing and response-comparison i
 
 Implemented functionality includes:
 
+- Dashboard navigation into the multi-provider chat workspace
+- Live registered-provider status on the dashboard
+- A shared, configurable API base URL for the dashboard and chat workspace
 - Provider catalog, lifecycle, and registration information
 - Provider selection with a minimum of 2 and a maximum of 5 providers
 - Concurrent multi-provider request submission
@@ -266,11 +269,14 @@ The frontend API base URL should point to the local backend:
 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010/api
 ```
 
-Place this configuration in `frontend/.env.local`.
+Place this configuration in `frontend/.env.local`. A ready-to-copy template is
+available at `frontend/.env.example`.
 
 ## Environment configuration
 
-Provider settings are loaded from `backend/.env`.
+Provider settings are loaded from `backend/.env`. Start from the safe template
+at `backend/.env.example` and fill in only the credentials you are authorized
+to use.
 
 OpenAI configuration uses the following environment variable names:
 
@@ -336,7 +342,7 @@ cd "$HOME\AI-UNIVERSE\backend"
 ```powershell
 cd "$HOME\AI-UNIVERSE\frontend"
 
-npx tsc --noEmit
+npm run typecheck
 npm run lint
 npm run build
 ```

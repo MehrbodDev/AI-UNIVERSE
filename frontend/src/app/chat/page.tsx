@@ -3,6 +3,8 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
+import { apiUrl } from "@/lib/api";
+
 type ProviderLifecycleStatus =
   | "planned"
   | "disabled"
@@ -75,10 +77,6 @@ interface ChatTurn {
   loading: boolean;
   error?: string;
 }
-
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8010/api"
-).replace(/\/+$/, "");
 
 const MAX_SELECTED_PROVIDERS = 5;
 const MIN_SELECTED_PROVIDERS = 2;
@@ -364,15 +362,15 @@ export default function ChatPage() {
       try {
         const [catalogResponse, lifecycleResponse, registeredResponse] =
           await Promise.all([
-            fetch(`${API_BASE_URL}/providers/catalog`, {
+            fetch(apiUrl("/providers/catalog"), {
               cache: "no-store",
               signal: controller.signal,
             }),
-            fetch(`${API_BASE_URL}/providers/lifecycle`, {
+            fetch(apiUrl("/providers/lifecycle"), {
               cache: "no-store",
               signal: controller.signal,
             }),
-            fetch(`${API_BASE_URL}/providers`, {
+            fetch(apiUrl("/providers"), {
               cache: "no-store",
               signal: controller.signal,
             }),
@@ -572,7 +570,7 @@ export default function ChatPage() {
     setSelectionNotice("");
 
     try {
-      const response = await fetch(`${API_BASE_URL}/chat/multi`, {
+      const response = await fetch(apiUrl("/chat/multi"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
