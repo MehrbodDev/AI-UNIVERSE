@@ -9,7 +9,12 @@ export interface UserPublic {
 export interface AuthResponse {
   user: UserPublic;
   csrf_token: string;
-  verification_token?: string | null;
+}
+
+export interface RegistrationResponse {
+  user: UserPublic;
+  verification_required: boolean;
+  verification_token: string | null;
 }
 
 export interface ProviderStatus {
@@ -122,6 +127,7 @@ export interface UsageSummary {
   spend_limit_usd: number | null;
   spend_remaining_usd: number | null;
   cost_available: boolean;
+  unknown_cost_present: boolean;
   providers: Array<{
     provider: string;
     requests: number;

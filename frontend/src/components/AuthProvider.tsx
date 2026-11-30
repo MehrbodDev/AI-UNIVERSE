@@ -11,7 +11,12 @@ import {
 } from "react";
 
 import { apiFetch } from "@/lib/api";
-import type { AuthResponse, Preferences, UserPublic } from "@/lib/types";
+import type {
+  AuthResponse,
+  Preferences,
+  RegistrationResponse,
+  UserPublic,
+} from "@/lib/types";
 
 interface RegisterPayload {
   email: string;
@@ -27,7 +32,7 @@ interface AuthContextValue {
   loading: boolean;
   refresh: () => Promise<void>;
   login: (email: string, password: string) => Promise<UserPublic>;
-  register: (payload: RegisterPayload) => Promise<AuthResponse>;
+  register: (payload: RegisterPayload) => Promise<RegistrationResponse>;
   logout: () => Promise<void>;
 }
 
@@ -95,12 +100,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(async (payload: RegisterPayload) => {
-    const data = await apiFetch<AuthResponse>("/auth/register", {
+    const data = await apiFetch<RegistrationResponse>("/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
     });
 
-    setUser(data.user);
+    // Registration intentionally does not create an authenticated session.
     return data;
   }, []);
 

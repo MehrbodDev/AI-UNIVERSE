@@ -17,8 +17,19 @@ async function register(page: Page, email: string) {
   await page.getByRole("checkbox").nth(1).check();
   await page.getByRole("button", { name: "Create account" }).click();
 
-  await expect(page).toHaveURL("http://127.0.0.1:3000/");
-  await expect(page.getByText("AI Workspace", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`Account created for ${email}.`),
+  ).toBeVisible();
+
+  const token = (await page.locator("code").first().innerText()).trim();
+  expect(token.length).toBeGreaterThan(20);
+
+  await page.getByRole("link", { name: "Verify email" }).click();
+  await page.getByPlaceholder("Verification token").fill(token);
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await expect(page.getByText(/Email verified for/)).toBeVisible();
+
+  await login(page, email);
 }
 
 async function login(page: Page, email: string) {
@@ -112,6 +123,51 @@ test("account deletion removes access and invalidates the credentials", async ({
 
   await expect(page.getByText("Invalid email or password.")).toBeVisible();
   await expect(page).toHaveURL("http://127.0.0.1:3000/login");
+});
+
+test("knowledge base and agents use real backend workflows", async ({
+  page,
+}) => {
+  const email = uniqueEmail("workspace");
+  await register(page, email);
+
+  await page.goto("/knowledge");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "AI UNIVERSE supports multiple providers. Mock is the internal testing provider.",
+    ),
+  });
+  await page.getByPlaceholder("Optional title").fill("E2E knowledge");
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByText("E2E knowledge").first()).toBeVisible();
+
+  await page
+    .getByPlaceholder("What do the selected documents say about...?")
+    .fill("Which provider is used for testing?");
+  await page.getByRole("button", { name: "Ask documents" }).click();
+  await expect(page.getByText(/Answer · mock/)).toBeVisible();
+  await expect(
+    page.getByText(/AI UNIVERSE supports multiple providers/).last(),
+  ).toBeVisible();
+
+  await page.goto("/agents");
+  await page.getByPlaceholder("Agent name").fill("E2E Agent");
+  await page
+    .getByPlaceholder("Short description")
+    .fill("Browser-created agent");
+  await page
+    .getByPlaceholder("Instructions and boundaries")
+    .fill("Answer concisely.");
+  await page.getByRole("button", { name: "Create agent" }).click();
+  await expect(page.getByText("E2E Agent").first()).toBeVisible();
+
+  await page
+    .getByPlaceholder("Task for this agent...")
+    .fill("Summarize the test.");
+  await page.getByRole("button", { name: "Run agent" }).click();
+  await expect(page.getByText(/Latest run · E2E Agent/)).toBeVisible();
 });
 
 test("arena compares providers and account settings persist", async ({

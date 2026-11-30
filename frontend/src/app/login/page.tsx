@@ -72,6 +72,14 @@ export default function LoginPage() {
               className="mt-4 rounded-xl border border-red-500/20 bg-red-500/[0.07] p-3 text-sm text-red-300"
             >
               {error}
+              {error.toLowerCase().includes("verification") && (
+                <Link
+                  href="/verify-email"
+                  className="mt-2 block text-xs font-semibold text-red-200 underline"
+                >
+                  Verify email or resend a token
+                </Link>
+              )}
             </div>
           )}
 

@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { Icon } from "@/components/Icon";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const { register } = useAuth();
   const [form, setForm] = useState({
     email: "",
@@ -20,6 +18,8 @@ export default function RegisterPage() {
   });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [registered, setRegistered] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState("");
   const [verificationToken, setVerificationToken] = useState<string | null>(
     null,
   );
@@ -39,11 +39,9 @@ export default function RegisterPage() {
         age_attestation: form.age_attestation,
       });
 
-      if (data.verification_token) {
-        setVerificationToken(data.verification_token);
-      } else {
-        router.push("/");
-      }
+      setRegisteredEmail(data.user.email);
+      setVerificationToken(data.verification_token);
+      setRegistered(true);
     } catch (registerError) {
       setError(
         registerError instanceof Error
@@ -78,22 +76,43 @@ export default function RegisterPage() {
             Registration is server-enforced for adults aged 18 and older.
           </p>
 
-          {verificationToken ? (
+          {registered ? (
             <div className="mt-5 space-y-4">
               <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-200">
-                Account created. Email delivery is not configured in this
-                environment, so a development verification token is shown
-                below.
+                Account created for {registeredEmail}. Email verification is
+                required before normal access.
               </div>
-              <code className="block break-all rounded-xl border border-white/10 bg-[#0b1020] p-3 text-xs text-amber-200">
-                {verificationToken}
-              </code>
-              <Link
-                href="/"
-                className="block rounded-xl bg-blue-600 px-4 py-2.5 text-center text-sm font-semibold"
-              >
-                Continue to dashboard
-              </Link>
+
+              {verificationToken ? (
+                <>
+                  <p className="text-xs leading-6 text-slate-400">
+                    Email delivery is not configured in this environment, so a
+                    development verification token is shown below.
+                  </p>
+                  <code className="block break-all rounded-xl border border-white/10 bg-[#0b1020] p-3 text-xs text-amber-200">
+                    {verificationToken}
+                  </code>
+                </>
+              ) : (
+                <p className="text-xs leading-6 text-slate-400">
+                  Check your email for the verification link or token.
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/verify-email"
+                  className="flex-1 rounded-xl bg-blue-600 px-4 py-2.5 text-center text-sm font-semibold"
+                >
+                  Verify email
+                </Link>
+                <Link
+                  href="/login"
+                  className="flex-1 rounded-xl border border-white/15 px-4 py-2.5 text-center text-sm font-semibold text-slate-200"
+                >
+                  Sign in
+                </Link>
+              </div>
             </div>
           ) : (
             <>

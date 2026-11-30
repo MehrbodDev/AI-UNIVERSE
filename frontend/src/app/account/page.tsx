@@ -92,7 +92,10 @@ export default function AccountPage() {
       const data = await apiFetch<{
         status: string;
         dev_token: string | null;
-      }>("/auth/email/resend", { method: "POST" });
+      }>("/auth/email/resend", {
+        method: "POST",
+        body: JSON.stringify({ email: user?.email ?? "" }),
+      });
 
       if (data.dev_token) {
         setVerificationToken(data.dev_token);

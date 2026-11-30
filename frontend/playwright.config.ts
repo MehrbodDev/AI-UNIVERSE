@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: [
     {
       command:
-        `rm -f e2e.db && DATABASE_URL=sqlite+aiosqlite:///./e2e.db AUTO_CREATE_SCHEMA=true APP_ENV=testing ALLOW_PUBLIC_REGISTRATION=true EXPOSE_DEV_TOKENS=false CORS_ORIGINS=http://127.0.0.1:3000,http://localhost:3000 ${backendPython} -m uvicorn app.main:app --host 127.0.0.1 --port 8010`,
+        `rm -f e2e.db && DATABASE_URL=sqlite+aiosqlite:///./e2e.db AUTO_CREATE_SCHEMA=true APP_ENV=testing ALLOW_PUBLIC_REGISTRATION=true EXPOSE_DEV_TOKENS=true CORS_ORIGINS=http://127.0.0.1:3000,http://localhost:3000 ${backendPython} -m uvicorn app.main:app --host 127.0.0.1 --port 8010`,
       cwd: "../backend",
       url: "http://127.0.0.1:8010/api/v1/system/health",
       reuseExistingServer: false,

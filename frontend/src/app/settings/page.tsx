@@ -253,7 +253,9 @@ export default function SettingsPage() {
                   <span className="text-slate-200">
                     {usage.cost_available && usage.spend_usd !== null
                       ? `$${usage.spend_usd.toFixed(6)}`
-                      : "Unavailable (provider does not report cost)"}
+                      : usage.unknown_cost_present
+                        ? "Unavailable — some external costs are unknown"
+                        : "Unavailable (provider does not report cost)"}
                   </span>
                 </p>
               </div>
