@@ -1,3 +1,6 @@
+from app.config.settings import settings
+
+
 def test_preferences_update_and_read(client, account):
     response = client.patch(
         "/api/v1/account/preferences",
@@ -87,6 +90,38 @@ def test_admin_can_list_users_and_view_usage(
 
     assert usage.status_code == 200
     assert usage.json()["users"] >= 1
+
+
+def test_revoked_session_cookie_is_rejected(client, account):
+    session_cookie = settings.session_cookie_name
+    first_session_token = client.cookies.get(session_cookie)
+
+    assert first_session_token
+
+    second_login = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": account.email,
+            "password": account.password,
+        },
+    )
+    assert second_login.status_code == 200
+    second_csrf = second_login.json()["csrf_token"]
+
+    sessions = client.get("/api/v1/account/sessions").json()
+    old_session = next(
+        session for session in sessions if not session["current"]
+    )
+
+    revoked = client.delete(
+        f"/api/v1/account/sessions/{old_session['id']}",
+        headers={"X-CSRF-Token": second_csrf},
+    )
+    assert revoked.status_code == 200
+
+    client.cookies.set(session_cookie, first_session_token)
+
+    assert client.get("/api/v1/auth/me").status_code == 401
 
 
 def test_non_admin_cannot_use_admin_routes(client, account):

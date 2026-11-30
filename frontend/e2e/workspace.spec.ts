@@ -86,6 +86,34 @@ test("a conversation is created, compared, and persists after reload", async ({
   ).toBeVisible();
 });
 
+test("account deletion removes access and invalidates the credentials", async ({
+  page,
+}) => {
+  const email = uniqueEmail("delete");
+  await register(page, email);
+
+  await page.goto("/account");
+  await page
+    .getByPlaceholder("Confirm with your password")
+    .fill(password);
+  await page
+    .getByLabel("I understand that deletion is permanent.")
+    .check();
+  await page
+    .getByRole("button", { name: "Permanently delete account" })
+    .click();
+
+  await expect(page).toHaveURL("http://127.0.0.1:3000/register");
+
+  await page.goto("/login");
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(page.getByText("Invalid email or password.")).toBeVisible();
+  await expect(page).toHaveURL("http://127.0.0.1:3000/login");
+});
+
 test("arena compares providers and account settings persist", async ({
   page,
 }) => {

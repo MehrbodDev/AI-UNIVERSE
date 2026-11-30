@@ -293,6 +293,33 @@ def test_daily_quota_is_enforced(client, account, monkeypatch):
     assert second.headers["retry-after"]
 
 
+def test_per_minute_rate_limit_is_enforced(
+    client,
+    account,
+    monkeypatch,
+):
+    monkeypatch.setattr(settings, "rate_limit_per_minute", 1)
+
+    created = client.post(
+        "/api/v1/conversations",
+        json={"module": "chat", "provider_ids": ["mock", "openai"]},
+        headers={"X-CSRF-Token": account.csrf},
+    )
+    conversation_id = created.json()["id"]
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation_id}/messages",
+        json={
+            "message": "Rate limit test",
+            "provider_ids": ["mock", "openai"],
+        },
+        headers={"X-CSRF-Token": account.csrf},
+    )
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "60"
+
+
 def test_legacy_endpoints_remain_compatible(client):
     response = client.post(
         "/api/chat",

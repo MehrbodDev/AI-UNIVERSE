@@ -63,6 +63,22 @@ def test_knowledge_ask_returns_grounded_answer_and_citations(
     assert "Which provider is used for testing?" in payload["answer"]
 
 
+def test_knowledge_accepts_content_type_parameters(client, account):
+    response = client.post(
+        "/api/v1/knowledge/documents",
+        files={
+            "file": (
+                "notes.md",
+                b"# Notes\n\nAI UNIVERSE",
+                "text/markdown; charset=utf-8",
+            )
+        },
+        headers={"X-CSRF-Token": account.csrf},
+    )
+
+    assert response.status_code == 200, response.text
+
+
 def test_knowledge_rejects_unsupported_and_binary_files(client, account):
     unsupported = _upload(
         client,

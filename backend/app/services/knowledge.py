@@ -51,7 +51,7 @@ async def create_document(
 ) -> DocumentPublic:
     filename = _sanitize_filename(upload.filename or "document.txt")
     suffix = Path(filename).suffix.lower()
-    content_type = (upload.content_type or "").lower()
+    content_type = (upload.content_type or "").lower().split(";")[0].strip()
 
     if suffix not in ALLOWED_SUFFIXES:
         raise HTTPException(

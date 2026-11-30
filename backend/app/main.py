@@ -47,8 +47,10 @@ async def lifespan(app: FastAPI):
 
     await init_db()
 
-    if settings.auto_create_schema:
-        await ensure_bootstrap_admin()
+    # The bootstrap helper is a no-op unless all BOOTSTRAP_ADMIN_* variables
+    # are present. It runs after migrations in production and after schema
+    # creation in local development.
+    await ensure_bootstrap_admin()
 
     http_client = create_http_client(
         timeout=settings.api_timeout,

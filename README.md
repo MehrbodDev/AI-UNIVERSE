@@ -61,7 +61,7 @@ controlled agent tasks.
 | Production public registration | Disabled by default outside development | Age assurance and legal review are incomplete |
 | OpenAI live verification | Requires credentials | Adapter/factory/tests exist; live calls need an authorized key |
 | 10 external providers | Planned | Official API, licensing, regional, and age review not complete |
-| Browser E2E suite | Implemented | 3 Chromium journeys; deeper coverage remains |
+| Browser E2E suite | Implemented | 4 Chromium journeys; deeper coverage remains |
 | MFA, WAF, edge rate limits | Not implemented | Production hardening backlog |
 | Localized UI | Preference stored only | No translations yet |
 | Image/audio/video generation | Not exposed | No authorized provider configured |
@@ -92,7 +92,7 @@ AI-UNIVERSE/
 │   └── package.json
 ├── docs/
 ├── .github/dependabot.yml
-├── docs/ci-workflow.yml   # activate after granting workflow scope
+├── docs/ci-workflow.yml   # activation blocked by token workflow scope
 └── docker-compose.yml
 ```
 
@@ -212,10 +212,10 @@ compliant assurance and legal review exist.
 
 Latest verified in this repository:
 
-- Backend: **484 tests passed** (`python -m pytest -q`), dependency check clean.
+- Backend: **490 tests passed** (`python -m pytest -q`), dependency check clean.
 - Migrations: initial migration applies to a fresh SQLite database.
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
-- End-to-end: **3 Playwright Chromium tests passed** (registration, persistent
+- End-to-end: **4 Playwright Chromium tests passed** (registration, persistent
   multi-provider chat, Arena/settings/account).
 - API persistence: covered across a fresh application lifespan.
 
@@ -242,7 +242,7 @@ review.
 - `docs/PRIVACY_DRAFT.md`
 - `docs/TERMS_DRAFT.md`
 - `docs/CONTRIBUTING.md`
-- `docs/CI.md` — prepared workflow and activation instructions
+- `docs/CI.md` — workflow details, blocker, and activation instructions
 
 ## License
 

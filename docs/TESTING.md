@@ -54,7 +54,7 @@ E2E_BACKEND_PYTHON=python npm run test:e2e
 
 The Playwright config starts the backend with a temporary SQLite database and
 starts the Next.js development server automatically. Latest local result:
-**3 passed**.
+**4 passed**.
 
 Critical API journeys are also covered by `tests/test_api_v1/`, including a test
 that creates a conversation in one application lifespan and reads it after a

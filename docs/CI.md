@@ -1,32 +1,45 @@
 # CI Workflow
 
-The ready-to-use GitHub Actions workflow is stored at
-[`docs/ci-workflow.yml`](./ci-workflow.yml).
+The complete GitHub Actions workflow is prepared at
+[`docs/ci-workflow.yml`](./ci-workflow.yml). It includes backend checks,
+migration verification, frontend checks, and Playwright E2E tests, with triggers
+for pushes to `agent/complete-ai-universe`, pull requests targeting `main`, and
+manual dispatch.
 
-It runs:
+## Why it is not active
 
-- backend dependency installation, `pip check`, `pytest`, and Alembic migration
-  verification;
-- frontend `npm ci`, typecheck, lint, and production build;
-- Playwright Chromium end-to-end tests.
+The access token available during implementation does not have the GitHub
+`workflow` scope. GitHub rejected the push that created
+`.github/workflows/ci.yml`:
 
-## Why it is not active yet
+```text
+refusing to allow a Personal Access Token to create or update workflow
+`.github/workflows/ci.yml` without `workflow` scope
+```
 
-The access token available during the implementation session did not have the
-GitHub `workflow` scope. GitHub rejected pushing
-`.github/workflows/ci.yml` for that reason. The workflow content was not forced
-through by any bypass.
+No bypass was attempted. CI must not be claimed as active until a real workflow
+run exists.
 
-To activate it, a maintainer with the `workflow` scope should run:
+## Activation
+
+A maintainer with the `workflow` scope should run:
 
 ```bash
 mkdir -p .github/workflows
 cp docs/ci-workflow.yml .github/workflows/ci.yml
 git add .github/workflows/ci.yml
-git commit -m "chore(ci): enable GitHub Actions workflow"
+git commit -m "chore(ci): activate GitHub Actions workflow"
 git push origin agent/complete-ai-universe
 ```
 
-All commands in the workflow were executed locally during implementation:
-484 backend tests, migration verification, frontend typecheck/lint/build, and
-3 Playwright tests passed.
+Alternatively, GitHub’s web UI can add the same file.
+
+## Locally executed evidence
+
+All workflow commands were executed locally:
+
+- 490 backend tests passed, 1 upstream deprecation warning.
+- `pip check` equivalent passed (`uv pip check`: 40 packages compatible).
+- Frontend typecheck, lint, and production build passed.
+- 4 Playwright Chromium tests passed.
+- Alembic upgrade, downgrade, and re-upgrade passed on SQLite.
