@@ -7,10 +7,12 @@
 
 - Account email, display name, Argon2 password hash, role, date of birth, and
   account timestamps.
+- Verification and password-reset token hashes with expiry and single-use
+  status.
 - Conversations, prompts, provider replies, selected providers, and model names
   when conversation storage is enabled.
 - Provider usage metadata: request counts, status, token counts when reported,
-  and cost only when an administrator configures explicit pricing.
+  cost only when explicit pricing exists, and explicit cost-known/unknown flags.
 - Knowledge Base documents and extracted text.
 - Agent configurations and execution history.
 - Session metadata: hashed token, expiry, IP address, and user agent.

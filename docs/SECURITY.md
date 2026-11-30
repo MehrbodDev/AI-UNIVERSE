@@ -8,8 +8,18 @@
 - Readable CSRF cookie plus a per-session CSRF hash; all state-changing
   authenticated requests require `X-CSRF-Token`.
 - Session expiry, revocation, and “revoke other sessions”.
-- Login brute-force throttling per IP + email (in-memory per process).
-- Adult eligibility enforced on the server during registration.
+- Registration does not create a session; login requires a verified email.
+- Verification/reset tokens are hashed at rest, expire, are single-use, and
+  resending invalidates older unused verification tokens.
+- Redis-backed login, password-reset, and verification-resend throttling with
+  IP and IP+account keys. Production startup fails closed without `REDIS_URL`.
+- Adult eligibility enforced on the server during registration and bootstrap
+  administrator creation, including future/invalid date rejection.
+- Fail-closed production checks for secure cookies, no dev tokens, no public
+  registration, disabled debug, HTTPS app/CORS origins, and migrations.
+- Spend accounting uses explicit `cost_known` flags, conservative reservations,
+  and blocks external requests when costs are unknown or pricing metadata is
+  missing.
 - Pydantic validation on all request bodies, with validation error responses
   sanitized so passwords are not echoed.
 - Request body size limits, including chunked bodies.
@@ -29,17 +39,19 @@
 ## Known limitations / required review
 
 - **Age assurance is self-declared** (date of birth plus attestation). This is
-  not government-ID-grade verification. Public registration defaults to enabled
-  only in `development`; set `ALLOW_PUBLIC_REGISTRATION=false` in production
-  until a compliant assurance boundary is approved.
+  not government-ID-grade verification. Production startup rejects public
+  registration until email delivery and approved age assurance exist.
 - **Email delivery is not implemented.** Verification and password-reset tokens
   are generated and can be exposed only with `EXPOSE_DEV_TOKENS=true`. A real
   email provider must be integrated before public use.
-- The login throttle is in-memory and does not coordinate across workers.
+- Redis throttling is implemented and required in production; a local in-memory
+  backend is used only in development/testing.
 - No MFA, WAF, or edge rate limiting is configured.
 - Legal review of terms and privacy drafts is required.
-- Multi-worker deployments need shared rate limiting and a shared session store
-  is already provided by the database, but login throttling is not.
+- Spend reservations protect against concurrent budget oversubscription based on
+  configured `reserve_usd` values; actual provider billing remains authoritative.
+- Unknown or unpriced external costs block further external spending when a
+  limit is configured, rather than being treated as zero.
 
 ## Reporting
 

@@ -17,17 +17,21 @@ controlled agent tasks.
 - SQLAlchemy async persistence with Alembic migrations (SQLite for local/test,
   PostgreSQL for production).
 - Account system: registration, login, logout, Argon2 password hashing, opaque
-  server-side sessions, session expiry/revocation, email verification tokens,
-  password reset tokens, role-based access control.
-- CSRF protection, login brute-force throttling, request-size limits, security
-  headers, request correlation IDs, sanitized validation/error responses.
-- Server-enforced adult eligibility (18+) at registration.
+  server-side sessions, session expiry/revocation, single-use email verification
+  tokens, password reset tokens, role-based access control. Login requires a
+  verified email; registration does not create a session.
+- CSRF protection, Redis-backed login/password-reset/verification throttling,
+  request-size limits, security headers, request correlation IDs, sanitized
+  validation/error responses, and fail-closed production configuration checks.
+- Server-enforced adult eligibility (18+) for both registration and bootstrap
+  administrator creation.
 - Persistent conversations and messages with ownership isolation, search,
   pagination, rename, delete, retry, and history opt-out.
 - Concurrent 1–5 provider orchestration with independent failures, stable
   ordering, timeouts, duration, and token usage when reported.
-- Per-minute, daily, and optional monthly spend limits with per-provider usage
-  accounting.
+- Per-minute and daily request quotas plus optional monthly spend limits with
+  explicit cost-known flags, conservative reservations, and unknown-cost
+  blocking. Unknown external cost is never treated as zero.
 - Provider status API that separates catalog, lifecycle, registration, and
   availability.
 - Knowledge Base: UTF-8 document upload (`.txt`, `.md`, `.markdown`, `.json`),
@@ -56,12 +60,12 @@ controlled agent tasks.
 
 | Item | State | Reason |
 | --- | --- | --- |
-| Email delivery | Blocked | No SMTP/provider configured; dev tokens only with `EXPOSE_DEV_TOKENS=true` |
+| Email delivery | Blocked | No SMTP/provider configured; development tokens only with `EXPOSE_DEV_TOKENS=true` |
 | Government-grade age assurance | Not implemented | Requires an approved vendor/legal review; registration is self-declared |
-| Production public registration | Disabled by default outside development | Age assurance and legal review are incomplete |
+| Production public registration | Blocked | Startup validation rejects it until email delivery and approved age assurance exist |
 | OpenAI live verification | Requires credentials | Adapter/factory/tests exist; live calls need an authorized key |
 | 10 external providers | Planned | Official API, licensing, regional, and age review not complete |
-| Browser E2E suite | Implemented | 4 Chromium journeys; deeper coverage remains |
+| Browser E2E suite | Implemented | 5 Chromium journeys; deeper coverage remains |
 | MFA, WAF, edge rate limits | Not implemented | Production hardening backlog |
 | Localized UI | Preference stored only | No translations yet |
 | Image/audio/video generation | Not exposed | No authorized provider configured |
@@ -173,8 +177,15 @@ DATABASE_URL=postgresql+asyncpg://...
 ALLOW_PUBLIC_REGISTRATION=false
 SESSION_COOKIE_SECURE=true
 EXPOSE_DEV_TOKENS=false
+REDIS_URL=redis://your-redis:6379/0
 CORS_ORIGINS=https://your-frontend.example
+APP_BASE_URL=https://your-frontend.example
 ```
+
+Production startup fails closed unless cookies are secure, development tokens
+are disabled, public registration is disabled, Redis is configured, the app and
+CORS origins use HTTPS, debug is off, and Alembic (not auto-create) manages the
+schema.
 
 OpenAI:
 
@@ -185,6 +196,11 @@ AI_UNIVERSE_OPENAI_MODEL=gpt-4.1-mini
 AI_UNIVERSE_OPENAI_TIMEOUT=30
 ```
 
+If `MONTHLY_SPEND_LIMIT_USD` is set, every external model must have a
+`reserve_usd` entry in `PROVIDER_PRICING_JSON`; otherwise external requests are
+rejected rather than bypassing the limit. Unknown costs are flagged and block
+further external spending until reviewed.
+
 Never commit `.env`, tokens, keys, or local databases. The root `.gitignore`
 explicitly excludes `provider_security_review.txt`; it must never be published.
 
@@ -193,30 +209,34 @@ explicitly excludes `provider_security_review.txt`; it must never be published.
 See `docs/SECURITY.md` and `docs/PRIVACY_DRAFT.md`. Highlights:
 
 - Passwords use Argon2id; only session-token hashes are stored.
+- Email verification is required before login; verification/reset tokens are
+  hashed, expire, are single-use, and resending invalidates older tokens.
 - State-changing requests require CSRF validation.
+- Authentication throttling uses Redis in production; startup fails without it.
 - Users can only access their own conversations, documents, agents, and usage.
 - Knowledge uploads are type/size validated and never executed.
 - Provider API keys never reach the browser.
 - Provider errors and validation errors are sanitized.
 - External providers receive prompts only when the user selects them.
+- Unknown provider costs are never treated as zero.
 
 ## Adult-only eligibility
 
 AI UNIVERSE is intended for adults aged 18 and older. Registration requires a
-server-validated date of birth and an explicit attestation. This is
-self-declared, not government-ID-grade assurance. Public registration defaults
-to enabled only in development and must remain disabled in production until a
-compliant assurance and legal review exist.
+server-validated date of birth and an explicit attestation; bootstrap
+administrator creation applies the same date/age checks. This is self-declared,
+not government-ID-grade assurance. Production startup rejects public
+registration until email delivery and approved age assurance are configured.
 
 ## Testing status
 
 Latest verified in this repository:
 
-- Backend: **490 tests passed** (`python -m pytest -q`), dependency check clean.
-- Migrations: initial migration applies to a fresh SQLite database.
+- Backend: **530 tests passed** (`python -m pytest -q`), dependency check clean.
+- Migrations: both migrations apply, downgrade, and re-upgrade on SQLite.
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
-- End-to-end: **4 Playwright Chromium tests passed** (registration, persistent
-  multi-provider chat, Arena/settings/account).
+- End-to-end: **5 Playwright Chromium tests passed** (registration,
+  verification, persistent chat, account deletion, knowledge/agents, Arena).
 - API persistence: covered across a fresh application lifespan.
 
 Exact commands are in `docs/TESTING.md`.

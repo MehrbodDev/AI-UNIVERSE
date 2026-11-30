@@ -17,14 +17,14 @@ Interactive documentation is available at `/docs` and the OpenAPI schema at
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/auth/register` | Server-enforced 18+ policy |
-| POST | `/auth/login` | Sets session + CSRF cookies |
+| POST | `/auth/register` | 18+; returns verification requirement, no session |
+| POST | `/auth/login` | Requires verified email; sets session + CSRF cookies |
 | POST | `/auth/logout` | CSRF required |
 | GET | `/auth/me` | Session required |
-| POST | `/auth/password/forgot` | Always accepted; dev token only if enabled |
-| POST | `/auth/password/reset` | Single-use token |
-| POST | `/auth/email/verify` | Single-use token |
-| POST | `/auth/email/resend` | Session + CSRF |
+| POST | `/auth/password/forgot` | Generic 202; rate-limited; dev token only if enabled |
+| POST | `/auth/password/reset` | Single-use, expiring token; revokes sessions |
+| POST | `/auth/email/verify` | Single-use, expiring token |
+| POST | `/auth/email/resend` | Public, generic 202, rate-limited; invalidates old token |
 
 ### Conversations
 

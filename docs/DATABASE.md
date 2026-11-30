@@ -40,8 +40,15 @@ alembic upgrade head
 alembic downgrade -1
 ```
 
-The initial migration is `migrations/versions/3da330825a35_initial_schema.py`.
-CI applies it to a fresh SQLite database.
+The migrations are:
+
+1. `3da330825a35_initial_schema.py`
+2. `8694e2872d52_add_spend_reservations_and_cost_tracking.py`
+
+CI applies upgrade → downgrade → re-upgrade to a fresh SQLite database. The
+second migration adds `usage_records.cost_known`, `usage_budgets`, and
+`usage_reservations`; it backfills existing usage rows with `cost_known=false`
+so unknown historical costs are not treated as zero.
 
 ## Backup and recovery
 

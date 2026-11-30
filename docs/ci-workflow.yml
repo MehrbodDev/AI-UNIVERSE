@@ -41,6 +41,8 @@ jobs:
         run: |
           rm -f /tmp/ai_universe_ci.db
           alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
 
   frontend:
     name: Frontend checks

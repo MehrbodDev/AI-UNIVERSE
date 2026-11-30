@@ -28,7 +28,9 @@ receives the key.
 
 The adapter uses the official Responses API with `store: false`, validates the
 response structure, extracts token usage when reported, and maps HTTP errors to
-structured provider errors.
+structured provider errors. If a monthly spend limit is configured, the model
+must have a `reserve_usd` entry in `PROVIDER_PRICING_JSON`; otherwise the request
+is rejected instead of bypassing the budget.
 
 ## Adding a provider
 

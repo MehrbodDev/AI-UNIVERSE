@@ -25,12 +25,15 @@ database.
 1. The browser sends `POST /api/v1/conversations/{id}/messages` with cookies.
 2. `get_current_auth` resolves the opaque session cookie and user.
 3. `require_csrf` validates the double-submit token against the session.
-4. `ensure_quota` checks per-minute, daily, and monthly limits.
-5. The backend applies the module prompt and calls `execute_providers`.
-6. Each provider runs concurrently and failures are isolated.
-7. User and assistant messages, plus usage records, are written in one commit.
-8. The response contains the user message, provider results, and conversation
-   summary. Content is not stored when the user disables history.
+4. `ensure_quota` checks per-minute and daily limits.
+5. `reserve_spend` locks the monthly budget and reserves configured per-request
+   amounts; it rejects missing pricing/unknown costs instead of bypassing limits.
+6. The backend applies the module prompt and calls `execute_providers`.
+7. Each provider runs concurrently and failures are isolated.
+8. `settle_spend` records usage and settles or conservatively consumes the
+   reservation; unknown external costs are flagged, never counted as zero.
+9. User and assistant messages are written in the same commit when history is
+   enabled. Content is not stored when history is disabled.
 
 ## Persistence model
 
@@ -42,7 +45,9 @@ database.
 | `email_tokens` | Hashed verification/reset tokens |
 | `conversations` | Owner, title, module, selected providers |
 | `messages` | User/assistant messages, provider metadata, usage |
-| `usage_records` | Per-provider request accounting |
+| `usage_records` | Per-provider request accounting and cost-known flags |
+| `usage_budgets` | Monthly settled spend and unknown-cost state |
+| `usage_reservations` | Atomic conservative spend reservations |
 | `audit_events` | Security-relevant account events |
 | `knowledge_documents` | Owner, metadata, extracted UTF-8 text |
 | `agents` | Controlled agent configuration |

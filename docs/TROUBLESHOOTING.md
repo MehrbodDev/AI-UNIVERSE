@@ -56,3 +56,19 @@ not returned to the browser.
 
 Set `NEXT_PUBLIC_API_BASE_URL` before building the frontend. The value is
 inlined at build time. Confirm CORS origins include the frontend origin.
+
+## Redis is required in production
+
+Set `REDIS_URL` and run a shared Redis instance. Production startup fails
+without it; development and tests use an in-memory throttle.
+
+## Login says email verification required
+
+Complete the verification flow, then sign in. Tokens are single-use; requesting
+a new token invalidates the previous unused token.
+
+## Spending limit cannot be enforced
+
+Configure `PROVIDER_PRICING_JSON` with `reserve_usd` for every external model,
+or remove `MONTHLY_SPEND_LIMIT_USD`. Unknown historical external costs block
+further external spend until the operator reviews the usage records.

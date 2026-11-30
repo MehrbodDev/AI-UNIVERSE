@@ -38,8 +38,8 @@ Alternatively, GitHub’s web UI can add the same file.
 
 All workflow commands were executed locally:
 
-- 490 backend tests passed, 1 upstream deprecation warning.
-- `pip check` equivalent passed (`uv pip check`: 40 packages compatible).
+- 530 backend tests passed, 1 upstream deprecation warning.
+- `pip check` equivalent passed (`uv pip check`).
 - Frontend typecheck, lint, and production build passed.
-- 4 Playwright Chromium tests passed.
+- 5 Playwright Chromium tests passed.
 - Alembic upgrade, downgrade, and re-upgrade passed on SQLite.

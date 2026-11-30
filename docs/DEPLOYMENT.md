@@ -29,12 +29,28 @@ DATABASE_URL=postgresql+asyncpg://...
 ALLOW_PUBLIC_REGISTRATION=false
 SESSION_COOKIE_SECURE=true
 EXPOSE_DEV_TOKENS=false
+REDIS_URL=redis://your-redis:6379/0
 CORS_ORIGINS=https://your-frontend.example
 APP_BASE_URL=https://your-frontend.example
 ```
 
+Production startup validates these settings and refuses to run with insecure
+cookies, dev tokens, public registration, debug mode, missing Redis, auto-created
+schema, or non-HTTPS app/CORS origins.
+
+Email verification is mandatory before login. Email delivery is not yet
+implemented, so production public registration must remain disabled; users must
+be provisioned by an administrator until SMTP is integrated. Development can use
+`EXPOSE_DEV_TOKENS=true` to retrieve tokens locally.
+
+For spend limits, set `MONTHLY_SPEND_LIMIT_USD` and provide
+`PROVIDER_PRICING_JSON` entries with `input_per_million`, `output_per_million`,
+and `reserve_usd` for every external model. Requests without pricing metadata are
+rejected; unknown costs block further external spend.
+
 Create the first administrator with the `BOOTSTRAP_ADMIN_*` variables on the
-first run, then remove the password from the environment and rotate it.
+first run, then remove the password from the environment and rotate it. The
+bootstrap date is validated against the same 18+ policy.
 
 ## Frontend
 
@@ -51,9 +67,9 @@ npm run start
 
 `docker-compose.yml` and Dockerfiles are provided for local evaluation. They
 were **not built in this environment because Docker is unavailable**. Validate
-them before production use. The compose file uses SQLite on a named volume and
-runs migrations at container start; for production use PostgreSQL and a
-separate migration job.
+them before production use. The compose file uses SQLite on a named volume, a
+Redis service for shared throttling, and runs migrations at container start;
+for production use PostgreSQL and a separate migration job.
 
 ## Operational checklist
 

@@ -11,15 +11,20 @@ python -m pip check
 The suite covers the original provider, lifecycle, transport, network security,
 and orchestration tests plus new coverage for:
 
-- registration, age policy, password policy, login throttling
-- session cookies, logout, CSRF, password reset
+- registration, age policy (including bootstrap), password policy, login throttling
+- registration email verification, login-before-verification rejection,
+  expiring/reused/resend tokens, public resend
+- Redis and in-memory throttling, production fail-closed configuration
+- session cookies, expiry/revocation, logout, CSRF, password reset
 - persistent conversations, retries, ownership isolation
 - history opt-out and usage accounting
-- knowledge upload/search/ask and file validation
-- agents CRUD/run and ownership isolation
+- spend reservations, unknown-cost blocking, concurrent budget checks
+- knowledge upload/search/ask, file validation, usage accounting
+- agents CRUD/run, provider registration checks, ownership isolation
 - account preferences, sessions, export, deletion
 - admin authorization and self-demotion guard
 - security headers, request IDs, body-size limits, quotas
+- transaction rollback, unique constraints, cascade deletion
 - migrations applied in CI
 
 All provider tests use mocks; no paid API call is required.
@@ -38,13 +43,17 @@ npm run build
 ```bash
 cd backend
 DATABASE_URL=sqlite+aiosqlite:////tmp/test.db alembic upgrade head
+DATABASE_URL=sqlite+aiosqlite:////tmp/test.db alembic downgrade base
+DATABASE_URL=sqlite+aiosqlite:////tmp/test.db alembic upgrade head
 ```
 
 ## End-to-end
 
-A Playwright Chromium suite covers registration, dashboard loading, provider
-loading, a multi-provider conversation, persistence after reload, logout/login,
-Arena comparison, preference persistence, and account session display.
+A Playwright Chromium suite covers registration, email verification, dashboard
+loading, provider loading, a multi-provider conversation, persistence after
+reload, logout/login, account deletion, knowledge upload/ask, agent
+configuration/run, Arena comparison, preference persistence, and account
+session display.
 
 ```bash
 cd frontend
@@ -52,9 +61,9 @@ npx playwright install --with-deps chromium
 E2E_BACKEND_PYTHON=python npm run test:e2e
 ```
 
-The Playwright config starts the backend with a temporary SQLite database and
-starts the Next.js development server automatically. Latest local result:
-**4 passed**.
+The Playwright config starts the backend with a temporary SQLite database,
+`EXPOSE_DEV_TOKENS=true` for the verification flow, and starts the Next.js
+development server automatically. Latest local result: **5 passed**.
 
 Critical API journeys are also covered by `tests/test_api_v1/`, including a test
 that creates a conversation in one application lifespan and reads it after a
