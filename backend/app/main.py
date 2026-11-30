@@ -1,5 +1,6 @@
 
 import asyncio
+import logging
 import math
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -9,8 +10,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from app.api.v1.router import router as v1_router
 from app.config.settings import settings
+from app.core.errors import install_exception_handlers
 from app.core.http_client import create_http_client
+from app.core.middleware import (
+    BodySizeLimitMiddleware,
+    RequestIDMiddleware,
+    SecurityHeadersMiddleware,
+)
+from app.db.session import dispose_db, init_db
 from app.providers.catalog import list_provider_catalog
 from app.providers.errors import (
     ProviderAuthenticationError,
@@ -26,11 +35,20 @@ from app.providers.lifecycle import (
 )
 from app.providers.models import ProviderRequest, ProviderResponse
 from app.providers.registry import registry
+from app.services.accounts import ensure_bootstrap_admin
+
+
+logger = logging.getLogger("ai_universe.startup")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Manage application-scoped resources."""
+
+    await init_db()
+
+    if settings.auto_create_schema:
+        await ensure_bootstrap_admin()
 
     http_client = create_http_client(
         timeout=settings.api_timeout,
@@ -41,30 +59,61 @@ async def lifespan(app: FastAPI):
 
     try:
         registry.set_http_client(http_client)
+
+        for provider_id in ("openai",):
+            config = registry.get_provider_config(provider_id)
+
+            if not (config.enabled and config.has_api_key):
+                continue
+
+            try:
+                registry.register_configured_provider(provider_id)
+            except ValueError:
+                logger.exception(
+                    "Configured provider could not be registered",
+                    extra={"provider": provider_id},
+                )
+
         yield
     finally:
         registry.set_http_client(None)
         await http_client.aclose()
+        await dispose_db()
 
 
 app = FastAPI(
     title="AI UNIVERSE API",
     description="Central backend for AI UNIVERSE",
-    version="0.4.0",
+    version="0.5.0",
     lifespan=lifespan,
 )
 
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
+    expose_headers=["X-Request-ID"],
 )
+
+app.add_middleware(
+    SecurityHeadersMiddleware,
+    hsts=(
+        settings.environment == "production"
+        and settings.session_cookie_secure
+    ),
+)
+app.add_middleware(
+    BodySizeLimitMiddleware,
+    max_bytes=settings.max_request_bytes,
+)
+app.add_middleware(RequestIDMiddleware)
+
+install_exception_handlers(app)
+
+app.include_router(v1_router, prefix="/api")
 
 
 lifecycle_manager = ProviderLifecycleManager(registry)
@@ -305,7 +354,7 @@ async def root():
     return {
         "project": "AI UNIVERSE",
         "status": "online",
-        "version": "0.4.0",
+        "version": "0.5.0",
     }
 
 

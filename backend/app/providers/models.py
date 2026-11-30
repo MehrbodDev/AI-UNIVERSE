@@ -42,3 +42,6 @@ class ProviderResponse(BaseModel):
     content: str
     provider: str = Field(min_length=1)
     model: str = Field(min_length=1)
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
+    cost_usd: float | None = Field(default=None, ge=0)

@@ -14,7 +14,7 @@ from app.providers.errors import (
     ProviderResponseError,
     ProviderTimeoutError,
 )
-from app.providers.models import ProviderRequest, ProviderResponse
+from app.providers.models import ProviderRequest
 
 
 TEST_API_KEY = "test-openai-key"

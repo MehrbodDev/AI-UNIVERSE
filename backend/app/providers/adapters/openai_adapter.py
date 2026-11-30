@@ -1,5 +1,4 @@
 
-import math
 
 import httpx
 
@@ -94,12 +93,38 @@ class OpenAIAdapter(BaseAdapter):
             ) from None
 
         content = self._extract_output_text(payload)
+        input_tokens, output_tokens = self._extract_usage(payload)
 
         return ProviderResponse(
             content=content,
             provider=self.provider_name,
             model=model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
         )
+
+    @staticmethod
+    def _extract_usage(payload: object) -> tuple[int | None, int | None]:
+        """Extract token usage when the provider reports it."""
+
+        if not isinstance(payload, dict):
+            return None, None
+
+        usage = payload.get("usage")
+
+        if not isinstance(usage, dict):
+            return None, None
+
+        input_tokens = usage.get("input_tokens")
+        output_tokens = usage.get("output_tokens")
+
+        if not isinstance(input_tokens, int) or isinstance(input_tokens, bool):
+            input_tokens = None
+
+        if not isinstance(output_tokens, int) or isinstance(output_tokens, bool):
+            output_tokens = None
+
+        return input_tokens, output_tokens
 
     @staticmethod
     def _extract_output_text(payload: object) -> str:

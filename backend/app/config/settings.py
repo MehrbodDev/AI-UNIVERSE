@@ -1,6 +1,8 @@
 
 import os
 import ipaddress
+import json
+import math
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -28,11 +30,294 @@ def parse_env_bool(value: str, variable_name: str) -> bool:
     )
 
 
+def parse_env_optional_float(
+    value: str | None,
+    variable_name: str,
+) -> float | None:
+    if value is None or not value.strip():
+        return None
+
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(
+            f"Environment variable {variable_name} must be a number."
+        ) from None
+
+    if not math.isfinite(parsed) or parsed < 0:
+        raise ValueError(
+            f"Environment variable {variable_name} must be a "
+            "finite non-negative number."
+        )
+
+    return parsed
+
+
 class AppSettings(BaseModel):
     app_name: str = "AI UNIVERSE"
     environment: str = "development"
     debug: bool = False
     api_timeout: float = Field(default=30.0, gt=0, le=300)
+
+    database_url: str = "sqlite+aiosqlite:///./ai_universe.db"
+    auto_create_schema: bool = False
+    cors_origins: list[str] = Field(
+        default_factory=lambda: [
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ]
+    )
+
+    allow_public_registration: bool = False
+    password_min_length: int = Field(default=12, ge=8, le=256)
+    app_base_url: str = "http://localhost:3000"
+
+    session_cookie_name: str = "aiu_session"
+    session_ttl_hours: int = Field(default=168, ge=1, le=720)
+    session_cookie_secure: bool = False
+    csrf_cookie_name: str = "aiu_csrf"
+
+    max_request_bytes: int = Field(default=2_000_000, ge=1024, le=10_000_000)
+    max_message_chars: int = Field(default=10000, ge=1, le=100_000)
+    max_response_chars: int = Field(default=100_000, ge=1, le=1_000_000)
+    rate_limit_per_minute: int = Field(default=30, ge=0, le=100_000)
+    daily_request_quota: int = Field(default=200, ge=0, le=1_000_000)
+    monthly_spend_limit_usd: float | None = None
+    provider_pricing: dict[str, dict[str, float]] = Field(
+        default_factory=dict
+    )
+
+    expose_dev_tokens: bool = False
+
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, value: str) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Database URL must be a non-empty string.")
+
+        normalized = value.strip()
+        parsed = urlsplit(normalized)
+
+        if parsed.scheme not in {"sqlite+aiosqlite", "postgresql+asyncpg"}:
+            raise ValueError(
+                "Database URL must use sqlite+aiosqlite or "
+                "postgresql+asyncpg."
+            )
+
+        return normalized
+
+    @field_validator("app_base_url")
+    @classmethod
+    def validate_app_base_url(cls, value: str) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Application base URL must be non-empty.")
+
+        normalized = value.strip().rstrip("/")
+        parsed = urlsplit(normalized)
+
+        if not parsed.scheme or not parsed.netloc:
+            raise ValueError(
+                "Application base URL must be an absolute URL."
+            )
+
+        if parsed.scheme not in {"http", "https"}:
+            raise ValueError(
+                "Application base URL must use HTTP or HTTPS."
+            )
+
+        if parsed.scheme == "http":
+            hostname = (parsed.hostname or "").lower()
+
+            try:
+                is_loopback = ipaddress.ip_address(hostname).is_loopback
+            except ValueError:
+                is_loopback = False
+
+            if hostname != "localhost" and not is_loopback:
+                raise ValueError(
+                    "HTTP application URLs are only allowed for localhost."
+                )
+
+        return normalized
+
+    @field_validator("cors_origins")
+    @classmethod
+    def validate_cors_origins(cls, value: list[str]) -> list[str]:
+        normalized: list[str] = []
+
+        for origin in value:
+            if not isinstance(origin, str) or not origin.strip():
+                raise ValueError(
+                    "CORS origins must be non-empty strings."
+                )
+
+            candidate = origin.strip().rstrip("/")
+            parsed = urlsplit(candidate)
+
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise ValueError("CORS origins must be absolute URLs.")
+
+            if candidate not in normalized:
+                normalized.append(candidate)
+
+        return normalized
+
+    @field_validator("provider_pricing")
+    @classmethod
+    def validate_provider_pricing(
+        cls,
+        value: dict[str, dict[str, float]],
+    ) -> dict[str, dict[str, float]]:
+        normalized: dict[str, dict[str, float]] = {}
+
+        for model, prices in value.items():
+            if not isinstance(model, str) or not model.strip():
+                raise ValueError(
+                    "Pricing model names must be non-empty strings."
+                )
+
+            if not isinstance(prices, dict):
+                raise ValueError(
+                    "Pricing entries must be objects."
+                )
+
+            entry: dict[str, float] = {}
+
+            for field in ("input_per_million", "output_per_million"):
+                price = prices.get(field)
+
+                if (
+                    isinstance(price, bool)
+                    or not isinstance(price, (int, float))
+                    or not math.isfinite(price)
+                    or price < 0
+                ):
+                    raise ValueError(
+                        f"Pricing field '{field}' must be a finite "
+                        "non-negative number."
+                    )
+
+                entry[field] = float(price)
+
+            normalized[model.strip()] = entry
+
+        return normalized
+
+
+def load_app_settings() -> AppSettings:
+    environment = os.getenv("APP_ENV", "development")
+
+    default_registration = (
+        "true" if environment == "development" else "false"
+    )
+
+    cors_origins_env = os.getenv("CORS_ORIGINS")
+    cors_origins = (
+        [
+            origin.strip()
+            for origin in cors_origins_env.split(",")
+            if origin.strip()
+        ]
+        if cors_origins_env
+        else [
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ]
+    )
+
+    pricing_raw = os.getenv("PROVIDER_PRICING_JSON")
+
+    if pricing_raw and pricing_raw.strip():
+        try:
+            provider_pricing = json.loads(pricing_raw)
+        except json.JSONDecodeError:
+            raise ValueError(
+                "Environment variable PROVIDER_PRICING_JSON must be "
+                "valid JSON."
+            ) from None
+
+        if not isinstance(provider_pricing, dict):
+            raise ValueError(
+                "Environment variable PROVIDER_PRICING_JSON must be "
+                "a JSON object."
+            )
+    else:
+        provider_pricing = {}
+
+    return AppSettings(
+        environment=environment,
+        debug=parse_env_bool(
+            os.getenv("APP_DEBUG", "false"),
+            "APP_DEBUG",
+        ),
+        api_timeout=os.getenv("API_TIMEOUT", "30"),
+        database_url=os.getenv(
+            "DATABASE_URL",
+            "sqlite+aiosqlite:///./ai_universe.db",
+        ),
+        auto_create_schema=parse_env_bool(
+            os.getenv("AUTO_CREATE_SCHEMA", "false"),
+            "AUTO_CREATE_SCHEMA",
+        ),
+        cors_origins=cors_origins,
+        allow_public_registration=parse_env_bool(
+            os.getenv(
+                "ALLOW_PUBLIC_REGISTRATION",
+                default_registration,
+            ),
+            "ALLOW_PUBLIC_REGISTRATION",
+        ),
+        password_min_length=os.getenv("PASSWORD_MIN_LENGTH", "12"),
+        app_base_url=os.getenv(
+            "APP_BASE_URL",
+            "http://localhost:3000",
+        ),
+        session_cookie_name=os.getenv(
+            "SESSION_COOKIE_NAME",
+            "aiu_session",
+        ),
+        session_ttl_hours=os.getenv("SESSION_TTL_HOURS", "168"),
+        session_cookie_secure=parse_env_bool(
+            os.getenv("SESSION_COOKIE_SECURE", "false"),
+            "SESSION_COOKIE_SECURE",
+        ),
+        csrf_cookie_name=os.getenv(
+            "CSRF_COOKIE_NAME",
+            "aiu_csrf",
+        ),
+        max_request_bytes=os.getenv(
+            "MAX_REQUEST_BYTES",
+            "2000000",
+        ),
+        max_message_chars=os.getenv(
+            "MAX_MESSAGE_CHARS",
+            "10000",
+        ),
+        max_response_chars=os.getenv(
+            "MAX_RESPONSE_CHARS",
+            "100000",
+        ),
+        rate_limit_per_minute=os.getenv(
+            "RATE_LIMIT_PER_MINUTE",
+            "30",
+        ),
+        daily_request_quota=os.getenv(
+            "DAILY_REQUEST_QUOTA",
+            "200",
+        ),
+        monthly_spend_limit_usd=parse_env_optional_float(
+            os.getenv("MONTHLY_SPEND_LIMIT_USD"),
+            "MONTHLY_SPEND_LIMIT_USD",
+        ),
+        provider_pricing=provider_pricing,
+        expose_dev_tokens=parse_env_bool(
+            os.getenv("EXPOSE_DEV_TOKENS", "false"),
+            "EXPOSE_DEV_TOKENS",
+        ),
+    )
+
+
+settings = load_app_settings()
 
 
 class ProviderSettings(BaseModel):
@@ -142,16 +427,3 @@ class ProviderSettings(BaseModel):
     def has_api_key(self) -> bool:
         """Return whether a non-empty API key is configured."""
         return self.api_key is not None
-
-
-def load_app_settings() -> AppSettings:
-    debug_value = os.getenv("APP_DEBUG", "false")
-
-    return AppSettings(
-        environment=os.getenv("APP_ENV", "development"),
-        debug=parse_env_bool(debug_value, "APP_DEBUG"),
-        api_timeout=os.getenv("API_TIMEOUT", "30"),
-    )
-
-
-settings = load_app_settings()
