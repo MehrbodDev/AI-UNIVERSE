@@ -26,6 +26,7 @@ class UsageSummary(BaseModel):
     spend_limit_usd: float | None = None
     spend_remaining_usd: float | None = None
     cost_available: bool = False
+    unknown_cost_present: bool = False
     providers: list[ProviderUsageSummary]
 
 

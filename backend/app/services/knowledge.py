@@ -18,6 +18,12 @@ from app.schemas.knowledge import (
 )
 from app.services.modules import build_prompt
 from app.services.orchestration import execute_provider
+from app.services.usage import (
+    ensure_quota,
+    release_spend,
+    reserve_spend,
+    settle_spend,
+)
 
 
 MAX_DOCUMENT_BYTES = 1_000_000
@@ -302,10 +308,24 @@ async def ask_documents(
         context="\n\n".join(context_parts),
     )
 
-    result = await execute_provider(
-        payload.provider_id,
-        prompt,
+    await ensure_quota(db, user, requested=1)
+    reservation = await reserve_spend(
+        db,
+        user,
+        [payload.provider_id],
     )
+
+    try:
+        result = await execute_provider(
+            payload.provider_id,
+            prompt,
+        )
+    except Exception:
+        await release_spend(db, user, reservation)
+        raise
+
+    await settle_spend(db, user, reservation, [result])
+    await db.commit()
 
     if result.status != "success" or not result.reply:
         raise HTTPException(

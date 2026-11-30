@@ -1,6 +1,153 @@
 from datetime import date, timedelta
 
+import pytest
+from sqlalchemy import select
+
+from app.auth.tokens import hash_token
 from app.config.settings import settings
+from app.db.models import AuthSession, EmailToken
+from app.db.session import SessionLocal
+
+
+def _register_payload(email: str, password: str = "StrongPass123") -> dict:
+    return {
+        "email": email,
+        "password": password,
+        "display_name": "Unverified User",
+        "date_of_birth": "2000-01-01",
+        "accept_terms": True,
+        "age_attestation": True,
+    }
+
+
+def test_registration_does_not_create_an_authenticated_session(client):
+    email = "unverified@example.com"
+    response = client.post(
+        "/api/v1/auth/register",
+        json=_register_payload(email),
+    )
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["verification_required"] is True
+    assert payload["verification_token"]
+
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": "StrongPass123"},
+    )
+    assert login.status_code == 403
+    assert login.json()["detail"] == "Email verification required."
+
+
+def test_verification_enables_login(client):
+    email = "verified@example.com"
+    registered = client.post(
+        "/api/v1/auth/register",
+        json=_register_payload(email),
+    ).json()
+    token = registered["verification_token"]
+
+    verified = client.post(
+        "/api/v1/auth/email/verify",
+        json={"token": token},
+    )
+    assert verified.status_code == 200
+    assert verified.json()["email"] == email
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": "StrongPass123"},
+    )
+    assert login.status_code == 200
+    assert login.json()["user"]["email_verified"] is True
+
+
+def test_verification_token_is_single_use(client):
+    registered = client.post(
+        "/api/v1/auth/register",
+        json=_register_payload("single-use@example.com"),
+    ).json()
+    token = registered["verification_token"]
+
+    first = client.post(
+        "/api/v1/auth/email/verify",
+        json={"token": token},
+    )
+    assert first.status_code == 200
+
+    second = client.post(
+        "/api/v1/auth/email/verify",
+        json={"token": token},
+    )
+    assert second.status_code == 400
+
+
+def test_resend_invalidates_previous_verification_token(client):
+    email = "resend@example.com"
+    registered = client.post(
+        "/api/v1/auth/register",
+        json=_register_payload(email),
+    ).json()
+    old_token = registered["verification_token"]
+
+    resent = client.post(
+        "/api/v1/auth/email/resend",
+        json={"email": email},
+    )
+    assert resent.status_code == 202
+    new_token = resent.json()["dev_token"]
+    assert new_token and new_token != old_token
+
+    old = client.post(
+        "/api/v1/auth/email/verify",
+        json={"token": old_token},
+    )
+    assert old.status_code == 400
+
+    new = client.post(
+        "/api/v1/auth/email/verify",
+        json={"token": new_token},
+    )
+    assert new.status_code == 200
+
+
+def test_resend_unknown_email_is_generic(client):
+    response = client.post(
+        "/api/v1/auth/email/resend",
+        json={"email": "missing-resend@example.com"},
+    )
+
+    assert response.status_code == 202
+    assert response.json()["dev_token"] is None
+
+
+@pytest.mark.asyncio
+async def test_expired_verification_token_is_rejected(client):
+    registered = client.post(
+        "/api/v1/auth/register",
+        json=_register_payload("expired@example.com"),
+    ).json()
+    token = registered["verification_token"]
+
+    async with SessionLocal() as db:
+        result = await db.execute(
+            select(EmailToken).where(
+                EmailToken.token_hash == hash_token(token)
+            )
+        )
+        email_token = result.scalar_one()
+        email_token.expires_at = email_token.created_at - timedelta(minutes=1)
+        await db.commit()
+
+    response = client.post(
+        "/api/v1/auth/email/verify",
+        json={"token": token},
+    )
+
+    assert response.status_code == 400
 
 
 def test_register_login_and_me(client, account):
@@ -233,6 +380,147 @@ def test_login_bruteforce_is_throttled(client):
 
     assert blocked.status_code == 429
     assert blocked.headers["retry-after"]
+
+
+def test_password_reset_requests_are_throttled(client):
+    email = "reset-throttle@example.com"
+
+    for _ in range(settings.password_reset_max_requests):
+        response = client.post(
+            "/api/v1/auth/password/forgot",
+            json={"email": email},
+        )
+        assert response.status_code == 202
+
+    blocked = client.post(
+        "/api/v1/auth/password/forgot",
+        json={"email": email},
+    )
+
+    assert blocked.status_code == 429
+    assert blocked.headers["retry-after"]
+
+
+def test_email_resend_requests_are_throttled(client):
+    email = "resend-throttle@example.com"
+
+    for _ in range(settings.email_resend_max_requests):
+        response = client.post(
+            "/api/v1/auth/email/resend",
+            json={"email": email},
+        )
+        assert response.status_code == 202
+
+    blocked = client.post(
+        "/api/v1/auth/email/resend",
+        json={"email": email},
+    )
+
+    assert blocked.status_code == 429
+    assert blocked.headers["retry-after"]
+
+
+def test_password_reset_revokes_existing_sessions(client, account):
+    response = client.post(
+        "/api/v1/auth/password/forgot",
+        json={"email": account.email},
+    )
+    token = response.json()["dev_token"]
+
+    reset = client.post(
+        "/api/v1/auth/password/reset",
+        json={
+            "token": token,
+            "new_password": "NewStrongPass456",
+        },
+    )
+    assert reset.status_code == 200
+
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_expired_password_reset_token_is_rejected(client, account):
+    response = client.post(
+        "/api/v1/auth/password/forgot",
+        json={"email": account.email},
+    )
+    token = response.json()["dev_token"]
+
+    async with SessionLocal() as db:
+        result = await db.execute(
+            select(EmailToken).where(
+                EmailToken.token_hash == hash_token(token)
+            )
+        )
+        reset_token = result.scalar_one()
+        reset_token.expires_at = (
+            reset_token.created_at - timedelta(minutes=1)
+        )
+        await db.commit()
+
+    reset = client.post(
+        "/api/v1/auth/password/reset",
+        json={
+            "token": token,
+            "new_password": "NewStrongPass456",
+        },
+    )
+
+    assert reset.status_code == 400
+
+
+def test_untrusted_origin_is_rejected(client, account):
+    response = client.post(
+        "/api/v1/auth/login",
+        headers={"Origin": "https://evil.example"},
+        json={
+            "email": account.email,
+            "password": account.password,
+        },
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Untrusted request origin."
+
+
+def test_session_cookie_has_security_flags(client, account):
+    response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": account.email,
+            "password": account.password,
+        },
+    )
+
+    cookies = response.headers.get_list("set-cookie")
+    session_cookie = next(
+        cookie
+        for cookie in cookies
+        if cookie.startswith(f"{settings.session_cookie_name}=")
+    )
+
+    assert "HttpOnly" in session_cookie
+    assert "SameSite=lax" in session_cookie
+    assert "Path=/" in session_cookie
+
+
+@pytest.mark.asyncio
+async def test_expired_session_is_rejected(client, account):
+    token = client.cookies.get(settings.session_cookie_name)
+    assert token
+
+    async with SessionLocal() as db:
+        result = await db.execute(
+            select(AuthSession).where(
+                AuthSession.token_hash == hash_token(token)
+            )
+        )
+        session = result.scalar_one()
+        session.expires_at = session.created_at - timedelta(minutes=1)
+        await db.commit()
+
+    assert client.get("/api/v1/auth/me").status_code == 401
 
 
 def test_security_headers_and_request_id(client):

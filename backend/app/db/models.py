@@ -327,6 +327,11 @@ class UsageRecord(Base):
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
     cost_usd: Mapped[float | None] = mapped_column(Float)
+    cost_known: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utcnow,
@@ -336,6 +341,87 @@ class UsageRecord(Base):
 
     __table_args__ = (
         Index("ix_usage_user_created", "user_id", "created_at"),
+    )
+
+
+class UsageBudget(Base):
+    __tablename__ = "usage_budgets"
+
+    id: Mapped[str] = mapped_column(
+        String(32),
+        primary_key=True,
+        default=new_id,
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(32),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    period: Mapped[str] = mapped_column(String(7), nullable=False)
+    settled_usd: Mapped[float] = mapped_column(
+        Float,
+        default=0.0,
+        nullable=False,
+    )
+    unknown_cost: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "period",
+            name="uq_usage_budgets_user_period",
+        ),
+    )
+
+
+class UsageReservation(Base):
+    __tablename__ = "usage_reservations"
+
+    id: Mapped[str] = mapped_column(
+        String(32),
+        primary_key=True,
+        default=new_id,
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(32),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    amount_usd: Mapped[float] = mapped_column(Float, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20),
+        default="reserved",
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        nullable=False,
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        Index(
+            "ix_usage_reservations_user_status",
+            "user_id",
+            "status",
+            "expires_at",
+        ),
     )
 
 

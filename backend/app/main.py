@@ -19,6 +19,8 @@ from app.core.middleware import (
     RequestIDMiddleware,
     SecurityHeadersMiddleware,
 )
+from app.core.production import validate_production_settings
+from app.core.throttle import create_throttle
 from app.db.session import dispose_db, init_db
 from app.providers.catalog import list_provider_catalog
 from app.providers.errors import (
@@ -45,7 +47,12 @@ logger = logging.getLogger("ai_universe.startup")
 async def lifespan(app: FastAPI):
     """Manage application-scoped resources."""
 
+    validate_production_settings()
+
     await init_db()
+
+    throttle = await create_throttle()
+    app.state.throttle = throttle
 
     # The bootstrap helper is a no-op unless all BOOTSTRAP_ADMIN_* variables
     # are present. It runs after migrations in production and after schema
@@ -80,6 +87,7 @@ async def lifespan(app: FastAPI):
     finally:
         registry.set_http_client(None)
         await http_client.aclose()
+        await throttle.aclose()
         await dispose_db()
 
 

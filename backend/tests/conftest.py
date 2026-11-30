@@ -59,12 +59,28 @@ def register(
 
     assert response.status_code == 201, response.text
     data = response.json()
+    verification_token = data.get("verification_token")
+
+    assert verification_token, "Tests require EXPOSE_DEV_TOKENS=true"
+
+    verified = client.post(
+        "/api/v1/auth/email/verify",
+        json={"token": verification_token},
+    )
+    assert verified.status_code == 200, verified.text
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": resolved_email, "password": password},
+    )
+    assert login.status_code == 200, login.text
+    login_data = login.json()
 
     return SimpleNamespace(
         email=resolved_email,
         password=password,
-        csrf=data["csrf_token"],
-        user=data["user"],
+        csrf=login_data["csrf_token"],
+        user=login_data["user"],
     )
 
 

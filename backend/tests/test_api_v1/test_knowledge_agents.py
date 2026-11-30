@@ -156,6 +156,20 @@ def test_agent_crud_and_run(client, account):
     assert client.get("/api/v1/agents").json()["total"] == 0
 
 
+def test_agent_rejects_unregistered_provider(client, account):
+    response = client.post(
+        "/api/v1/agents",
+        json={
+            "name": "Invalid provider agent",
+            "provider_id": "openai",
+        },
+        headers={"X-CSRF-Token": account.csrf},
+    )
+
+    assert response.status_code == 400
+    assert "not registered" in response.json()["detail"]
+
+
 def test_agents_are_isolated_per_user(client, account, register_user):
     client.post(
         "/api/v1/agents",

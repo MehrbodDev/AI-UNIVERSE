@@ -1,0 +1,213 @@
+"""Shared authentication throttling.
+
+Production deployments must configure Redis. Development and tests may use the
+in-process backend. A production process refuses to start without a shared
+backend instead of silently falling back to process-local state.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from typing import Protocol
+
+from fastapi import HTTPException, Request, status
+from redis.asyncio import Redis
+
+from app.config.settings import AppSettings, settings
+
+
+class Throttle(Protocol):
+    async def check_login(self, key: str) -> None: ...
+
+    async def record_login_failure(self, key: str) -> int: ...
+
+    async def clear_login(self, key: str) -> None: ...
+
+    async def consume(
+        self,
+        key: str,
+        *,
+        limit: int,
+        window_seconds: int,
+    ) -> bool: ...
+
+    async def aclose(self) -> None: ...
+
+
+def _rate_limited(retry_after: int, detail: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=detail,
+        headers={"Retry-After": str(max(1, retry_after))},
+    )
+
+
+class MemoryThrottle:
+    """Single-process fallback for development and tests only."""
+
+    def __init__(self, config: AppSettings) -> None:
+        self.config = config
+        self._buckets: dict[str, tuple[float, int]] = {}
+        self._lock = asyncio.Lock()
+
+    async def _snapshot(self, key: str) -> tuple[float, int]:
+        now = time.monotonic()
+        reset_at, count = self._buckets.get(key, (now, 0))
+
+        if now >= reset_at:
+            return now + self.config.login_window_seconds, 0
+
+        return reset_at, count
+
+    async def check_login(self, key: str) -> None:
+        async with self._lock:
+            reset_at, count = await self._snapshot(key)
+
+        if count >= self.config.login_max_failures:
+            raise _rate_limited(
+                int(max(1, reset_at - time.monotonic())),
+                "Too many failed sign-in attempts. Try again later.",
+            )
+
+    async def record_login_failure(self, key: str) -> int:
+        async with self._lock:
+            reset_at, count = await self._snapshot(key)
+            count += 1
+            self._buckets[key] = (
+                reset_at
+                if reset_at > time.monotonic()
+                else time.monotonic() + self.config.login_window_seconds,
+                count,
+            )
+            return count
+
+    async def clear_login(self, key: str) -> None:
+        async with self._lock:
+            self._buckets.pop(key, None)
+
+    async def consume(
+        self,
+        key: str,
+        *,
+        limit: int,
+        window_seconds: int,
+    ) -> bool:
+        async with self._lock:
+            now = time.monotonic()
+            reset_at, count = self._buckets.get(key, (now, 0))
+
+            if now >= reset_at:
+                reset_at, count = now + window_seconds, 0
+
+            if count >= limit:
+                return False
+
+            self._buckets[key] = (reset_at, count + 1)
+            return True
+
+    async def aclose(self) -> None:
+        return None
+
+
+class RedisThrottle:
+    """Shared throttle backend for multi-worker deployments."""
+
+    _consume_script = """
+    local current = redis.call('INCR', KEYS[1])
+    if current == 1 then
+      redis.call('EXPIRE', KEYS[1], ARGV[1])
+    end
+    return current
+    """
+
+    def __init__(self, client: Redis, config: AppSettings) -> None:
+        self.client = client
+        self.config = config
+        self._consume = client.register_script(self._consume_script)
+
+    @staticmethod
+    def _key(key: str) -> str:
+        return f"aiu:throttle:{key}"
+
+    async def check_login(self, key: str) -> None:
+        redis_key = self._key(f"login:{key}")
+        count = int(await self.client.get(redis_key) or 0)
+
+        if count >= self.config.login_max_failures:
+            ttl = int(await self.client.ttl(redis_key) or 1)
+            raise _rate_limited(
+                max(1, ttl),
+                "Too many failed sign-in attempts. Try again later.",
+            )
+
+    async def record_login_failure(self, key: str) -> int:
+        redis_key = self._key(f"login:{key}")
+        count = int(await self.client.incr(redis_key))
+
+        if count == 1:
+            await self.client.expire(
+                redis_key,
+                self.config.login_window_seconds,
+            )
+
+        return count
+
+    async def clear_login(self, key: str) -> None:
+        await self.client.delete(self._key(f"login:{key}"))
+
+    async def consume(
+        self,
+        key: str,
+        *,
+        limit: int,
+        window_seconds: int,
+    ) -> bool:
+        current = int(
+            await self._consume(
+                keys=[self._key(f"request:{key}")],
+                args=[window_seconds],
+            )
+        )
+
+        return current <= limit
+
+    async def aclose(self) -> None:
+        await self.client.aclose()
+
+
+async def create_throttle() -> Throttle:
+    """Create the throttle backend, failing closed in production."""
+
+    if settings.redis_url:
+        client = Redis.from_url(
+            settings.redis_url,
+            decode_responses=True,
+        )
+
+        try:
+            await client.ping()
+        except Exception as exc:
+            await client.aclose()
+            raise RuntimeError(
+                "Redis throttling is configured but unreachable."
+            ) from exc
+
+        return RedisThrottle(client, settings)
+
+    if settings.environment == "production":
+        raise RuntimeError(
+            "REDIS_URL is required in production for shared authentication "
+            "throttling. Process-local throttling is not safe across workers."
+        )
+
+    return MemoryThrottle(settings)
+
+
+def get_throttle(request: Request) -> Throttle:
+    throttle = getattr(request.app.state, "throttle", None)
+
+    if throttle is None:
+        raise RuntimeError("The throttle backend has not been initialized.")
+
+    return throttle

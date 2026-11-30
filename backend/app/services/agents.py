@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import utcnow
 from app.db.models import Agent, Conversation, Message, User
+from app.providers.registry import registry
 from app.schemas.agent import (
     AgentCreate,
     AgentPublic,
@@ -19,7 +20,12 @@ from app.schemas.agent import (
 )
 from app.services.modules import build_prompt
 from app.services.orchestration import execute_provider
-from app.services.usage import add_usage, ensure_quota
+from app.services.usage import (
+    ensure_quota,
+    release_spend,
+    reserve_spend,
+    settle_spend,
+)
 
 
 def to_agent_public(agent: Agent) -> AgentPublic:
@@ -33,6 +39,19 @@ def to_agent_public(agent: Agent) -> AgentPublic:
         created_at=agent.created_at,
         updated_at=agent.updated_at,
     )
+
+
+def _require_registered_provider(provider_id: str) -> None:
+    try:
+        registry.get(provider_id)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Provider '{provider_id}' is not registered and cannot be "
+                "used by an agent."
+            ),
+        ) from error
 
 
 async def list_agents(
@@ -81,6 +100,8 @@ async def create_agent(
     user: User,
     payload: AgentCreate,
 ) -> AgentPublic:
+    _require_registered_provider(payload.provider_id)
+
     existing = await db.scalar(
         select(Agent.id).where(
             Agent.user_id == user.id,
@@ -119,6 +140,9 @@ async def update_agent(
     agent = await get_agent(db, user, agent_id)
     changes = payload.model_dump(exclude_unset=True)
 
+    if changes.get("provider_id") is not None:
+        _require_registered_provider(changes["provider_id"])
+
     for field, value in changes.items():
         if value is not None:
             setattr(agent, field, value)
@@ -156,7 +180,15 @@ async def run_agent(
             detail="This agent is disabled.",
         )
 
+    _require_registered_provider(agent.provider_id)
+
     await ensure_quota(db, user, requested=1)
+
+    reservation = await reserve_spend(
+        db,
+        user,
+        [agent.provider_id],
+    )
 
     conversation = Conversation(
         user_id=user.id,
@@ -185,7 +217,12 @@ async def run_agent(
         )
     )
 
-    result = await execute_provider(agent.provider_id, prompt)
+    try:
+        result = await execute_provider(agent.provider_id, prompt)
+    except Exception:
+        await release_spend(db, user, reservation)
+        raise
+
     usage = result.usage
 
     db.add(
@@ -207,7 +244,13 @@ async def run_agent(
             request_group=request_group,
         )
     )
-    add_usage(db, user.id, conversation.id, result)
+    await settle_spend(
+        db,
+        user,
+        reservation,
+        [result],
+        conversation_id=conversation.id,
+    )
 
     conversation.updated_at = utcnow()
     await db.commit()

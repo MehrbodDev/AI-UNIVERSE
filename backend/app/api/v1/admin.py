@@ -138,6 +138,14 @@ async def usage_overview(
             UsageRecord.cost_usd.is_not(None)
         )
     )
+    unknown_costs = await db.scalar(
+        select(func.count())
+        .select_from(UsageRecord)
+        .where(
+            UsageRecord.cost_known.is_(False),
+            UsageRecord.provider != "mock",
+        )
+    ) or 0
 
     return AdminUsageSummary(
         users=int(users),
@@ -146,5 +154,5 @@ async def usage_overview(
         input_tokens_total=int(input_tokens or 0),
         output_tokens_total=int(output_tokens or 0),
         cost_usd_total=float(cost) if cost is not None else None,
-        cost_available=cost is not None,
+        cost_available=cost is not None and not unknown_costs,
     )

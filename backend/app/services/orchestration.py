@@ -57,7 +57,9 @@ def usage_for_response(
 ) -> ProviderUsagePublic:
     cost = response.cost_usd
 
-    if cost is None:
+    if response.provider == "mock":
+        cost = 0.0
+    elif cost is None:
         cost = calculate_cost(
             response.model,
             response.input_tokens,

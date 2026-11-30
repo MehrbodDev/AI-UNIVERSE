@@ -15,6 +15,7 @@ from app.auth.passwords import (
     password_needs_rehash,
     verify_password,
 )
+from app.auth.eligibility import require_adult
 from app.auth.sessions import as_utc, revoke_session
 from app.auth.tokens import generate_token, hash_token
 from app.config.settings import settings
@@ -45,6 +46,26 @@ def _conflict(detail: str) -> HTTPException:
         status_code=status.HTTP_409_CONFLICT,
         detail=detail,
     )
+
+
+def parse_bootstrap_date(value: str) -> date:
+    """Validate the bootstrap administrator's date of birth."""
+
+    try:
+        date_of_birth = date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ValueError(
+            "BOOTSTRAP_ADMIN_DATE_OF_BIRTH must be a valid ISO date."
+        ) from None
+
+    if date_of_birth > date.today():
+        raise ValueError(
+            "BOOTSTRAP_ADMIN_DATE_OF_BIRTH cannot be in the future."
+        )
+
+    require_adult(date_of_birth)
+
+    return date_of_birth
 
 
 def serialize_user(user: User) -> UserPublic:
@@ -96,12 +117,7 @@ async def ensure_bootstrap_admin() -> None:
     if not email or not password:
         return
 
-    try:
-        date_of_birth = date.fromisoformat(date_value)
-    except ValueError:
-        raise ValueError(
-            "BOOTSTRAP_ADMIN_DATE_OF_BIRTH must be an ISO date."
-        ) from None
+    date_of_birth = parse_bootstrap_date(date_value)
 
     async with SessionLocal() as db:
         existing_admin = await db.scalar(
@@ -117,6 +133,7 @@ async def ensure_bootstrap_admin() -> None:
             display_name="Administrator",
             role="admin",
             date_of_birth=date_of_birth,
+            email_verified_at=utcnow(),
         )
         db.add(user)
         await db.flush()
@@ -128,6 +145,36 @@ async def ensure_bootstrap_admin() -> None:
             )
         )
         await db.commit()
+
+
+async def request_email_verification(
+    db: AsyncSession,
+    email: str,
+    request: Request,
+) -> str | None:
+    """Issue a verification token for an existing unverified account.
+
+    The caller always returns the same response so the endpoint does not reveal
+    whether an account exists.
+    """
+
+    result = await db.execute(
+        select(User).where(User.email == email.strip().lower())
+    )
+    user = result.scalar_one_or_none()
+
+    if user is None or user.email_verified_at is not None:
+        return None
+
+    token = await issue_email_token(
+        db,
+        user,
+        purpose="verify_email",
+        ttl_hours=EMAIL_TOKEN_TTL_HOURS,
+    )
+    audit(db, user.id, "account.verification_resent", request)
+
+    return token
 
 
 async def register_user(

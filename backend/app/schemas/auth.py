@@ -92,7 +92,23 @@ class UserPublic(BaseModel):
 class AuthResponse(BaseModel):
     user: UserPublic
     csrf_token: str
+
+
+class RegistrationResponse(BaseModel):
+    user: UserPublic
+    verification_required: bool = True
     verification_token: str | None = None
+
+
+class ResendVerificationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
 
 
 class ForgotPasswordRequest(BaseModel):

@@ -33,7 +33,12 @@ from app.schemas.conversation import (
 )
 from app.services.modules import build_prompt
 from app.services.orchestration import execute_providers
-from app.services.usage import add_usage, ensure_quota
+from app.services.usage import (
+    ensure_quota,
+    release_spend,
+    reserve_spend,
+    settle_spend,
+)
 
 
 def _not_found() -> HTTPException:
@@ -377,6 +382,13 @@ async def send_message(
         requested=len(payload.provider_ids),
     )
 
+    reservation = await reserve_spend(
+        db,
+        user,
+        payload.provider_ids,
+        model=payload.model,
+    )
+
     request_group = uuid.uuid4().hex
 
     prompt = build_prompt(
@@ -398,11 +410,15 @@ async def send_message(
     if store_history:
         db.add(user_message)
 
-    results = await execute_providers(
-        payload.provider_ids,
-        prompt,
-        model=payload.model,
-    )
+    try:
+        results = await execute_providers(
+            payload.provider_ids,
+            prompt,
+            model=payload.model,
+        )
+    except Exception:
+        await release_spend(db, user, reservation)
+        raise
 
     if store_history:
         await _store_assistant_results(
@@ -421,13 +437,13 @@ async def send_message(
         conversation.provider_ids = payload.provider_ids
         conversation.updated_at = utcnow()
 
-    for result in results:
-        add_usage(
-            db,
-            user.id,
-            conversation.id,
-            result,
-        )
+    await settle_spend(
+        db,
+        user,
+        reservation,
+        results,
+        conversation_id=conversation.id,
+    )
 
     await db.commit()
 
@@ -483,16 +499,27 @@ async def retry_message(
 
     await ensure_quota(db, user, requested=len(provider_ids))
 
+    reservation = await reserve_spend(
+        db,
+        user,
+        provider_ids,
+        model=payload.model,
+    )
+
     prompt = build_prompt(
         cast(WorkspaceModule, conversation.module),
         source_message.content,
     )
 
-    results = await execute_providers(
-        provider_ids,
-        prompt,
-        model=payload.model,
-    )
+    try:
+        results = await execute_providers(
+            provider_ids,
+            prompt,
+            model=payload.model,
+        )
+    except Exception:
+        await release_spend(db, user, reservation)
+        raise
 
     request_group = uuid.uuid4().hex
 
@@ -504,8 +531,13 @@ async def retry_message(
             request_group,
         )
 
-    for result in results:
-        add_usage(db, user.id, conversation.id, result)
+    await settle_spend(
+        db,
+        user,
+        reservation,
+        results,
+        conversation_id=conversation.id,
+    )
 
     conversation.updated_at = utcnow()
     await db.commit()

@@ -77,12 +77,25 @@ class AppSettings(BaseModel):
     session_cookie_secure: bool = False
     csrf_cookie_name: str = "aiu_csrf"
 
+    redis_url: str | None = None
+    login_max_failures: int = Field(default=10, ge=1, le=1000)
+    login_window_seconds: int = Field(default=900, ge=30, le=86400)
+    password_reset_max_requests: int = Field(default=5, ge=1, le=1000)
+    email_resend_max_requests: int = Field(default=5, ge=1, le=1000)
+    throttle_ip_max_requests: int = Field(default=30, ge=1, le=10000)
+    throttle_window_seconds: int = Field(default=900, ge=30, le=86400)
+
     max_request_bytes: int = Field(default=2_000_000, ge=1024, le=10_000_000)
     max_message_chars: int = Field(default=10000, ge=1, le=100_000)
     max_response_chars: int = Field(default=100_000, ge=1, le=1_000_000)
     rate_limit_per_minute: int = Field(default=30, ge=0, le=100_000)
     daily_request_quota: int = Field(default=200, ge=0, le=1_000_000)
     monthly_spend_limit_usd: float | None = None
+    spend_reservation_ttl_seconds: int = Field(
+        default=900,
+        ge=30,
+        le=86400,
+    )
     provider_pricing: dict[str, dict[str, float]] = Field(
         default_factory=dict
     )
@@ -137,6 +150,26 @@ class AppSettings(BaseModel):
                 raise ValueError(
                     "HTTP application URLs are only allowed for localhost."
                 )
+
+        return normalized
+
+    @field_validator("redis_url")
+    @classmethod
+    def validate_redis_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+
+        normalized = value.strip()
+
+        if not normalized:
+            return None
+
+        parsed = urlsplit(normalized)
+
+        if parsed.scheme not in {"redis", "rediss"} or not parsed.netloc:
+            raise ValueError(
+                "Redis URL must use redis:// or rediss:// with a host."
+            )
 
         return normalized
 
@@ -198,6 +231,22 @@ class AppSettings(BaseModel):
                     )
 
                 entry[field] = float(price)
+
+            reserve = prices.get("reserve_usd")
+
+            if reserve is not None:
+                if (
+                    isinstance(reserve, bool)
+                    or not isinstance(reserve, (int, float))
+                    or not math.isfinite(reserve)
+                    or reserve <= 0
+                ):
+                    raise ValueError(
+                        "Pricing field 'reserve_usd' must be a positive "
+                        "finite number when present."
+                    )
+
+                entry["reserve_usd"] = float(reserve)
 
             normalized[model.strip()] = entry
 
@@ -285,6 +334,25 @@ def load_app_settings() -> AppSettings:
             "CSRF_COOKIE_NAME",
             "aiu_csrf",
         ),
+        redis_url=os.getenv("REDIS_URL") or None,
+        login_max_failures=os.getenv("LOGIN_MAX_FAILURES", "10"),
+        login_window_seconds=os.getenv("LOGIN_WINDOW_SECONDS", "900"),
+        password_reset_max_requests=os.getenv(
+            "PASSWORD_RESET_MAX_REQUESTS",
+            "5",
+        ),
+        email_resend_max_requests=os.getenv(
+            "EMAIL_RESEND_MAX_REQUESTS",
+            "5",
+        ),
+        throttle_ip_max_requests=os.getenv(
+            "THROTTLE_IP_MAX_REQUESTS",
+            "30",
+        ),
+        throttle_window_seconds=os.getenv(
+            "THROTTLE_WINDOW_SECONDS",
+            "900",
+        ),
         max_request_bytes=os.getenv(
             "MAX_REQUEST_BYTES",
             "2000000",
@@ -308,6 +376,10 @@ def load_app_settings() -> AppSettings:
         monthly_spend_limit_usd=parse_env_optional_float(
             os.getenv("MONTHLY_SPEND_LIMIT_USD"),
             "MONTHLY_SPEND_LIMIT_USD",
+        ),
+        spend_reservation_ttl_seconds=os.getenv(
+            "SPEND_RESERVATION_TTL_SECONDS",
+            "900",
         ),
         provider_pricing=provider_pricing,
         expose_dev_tokens=parse_env_bool(

@@ -20,7 +20,7 @@ from app.auth.sessions import (
     set_auth_cookies,
 )
 from app.config.settings import settings
-from app.core.auth_throttle import login_throttle, login_throttle_key
+from app.core.throttle import Throttle, get_throttle
 from app.db.models import User
 from app.db.session import get_db
 
@@ -29,6 +29,8 @@ from app.schemas.auth import (
     ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
+    RegistrationResponse,
+    ResendVerificationRequest,
     ResetPasswordRequest,
     TokenIssueResponse,
     UserPublic,
@@ -58,8 +60,6 @@ async def _auth_response(
     user: User,
     request: Request,
     response: Response,
-    *,
-    verification_token: str | None = None,
 ) -> AuthResponse:
     tokens = await create_session(db, user, request)
     await db.commit()
@@ -69,23 +69,17 @@ async def _auth_response(
     return AuthResponse(
         user=accounts.serialize_user(user),
         csrf_token=tokens.csrf_token,
-        verification_token=(
-            verification_token
-            if settings.expose_dev_tokens
-            else None
-        ),
     )
 
 
 @router.post(
     "/register",
-    response_model=AuthResponse,
+    response_model=RegistrationResponse,
     status_code=status.HTTP_201_CREATED,
 )
 async def register(
     payload: RegisterRequest,
     request: Request,
-    response: Response,
     db: AsyncSession = Depends(get_db),
 ):
     enforce_trusted_origin(request)
@@ -96,12 +90,14 @@ async def register(
         request,
     )
 
-    return await _auth_response(
-        db,
-        user,
-        request,
-        response,
-        verification_token=verification_token,
+    return RegistrationResponse(
+        user=accounts.serialize_user(user),
+        verification_required=True,
+        verification_token=(
+            verification_token
+            if settings.expose_dev_tokens
+            else None
+        ),
     )
 
 
@@ -110,16 +106,14 @@ async def login(
     payload: LoginRequest,
     request: Request,
     response: Response,
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
     enforce_trusted_origin(request)
 
     client_ip = request.client.host if request.client else "unknown"
-    throttle_key = login_throttle_key(
-        client_ip,
-        str(payload.email),
-    )
-    login_throttle.check(throttle_key)
+    throttle_key = f"{client_ip}:{str(payload.email).strip().lower()}"
+    await throttle.check_login(throttle_key)
 
     try:
         user = await accounts.authenticate_user(
@@ -128,10 +122,16 @@ async def login(
             payload.password,
         )
     except HTTPException:
-        login_throttle.record_failure(throttle_key)
+        await throttle.record_login_failure(throttle_key)
         raise
 
-    login_throttle.clear(throttle_key)
+    await throttle.clear_login(throttle_key)
+
+    if user.email_verified_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email verification required.",
+        )
 
     return await _auth_response(db, user, request, response)
 
@@ -172,13 +172,35 @@ async def me(
 async def forgot_password(
     payload: ForgotPasswordRequest,
     request: Request,
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
     enforce_trusted_origin(request)
 
+    client_ip = request.client.host if request.client else "unknown"
+    email = str(payload.email).strip().lower()
+
+    allowed_ip = await throttle.consume(
+        f"reset-ip:{client_ip}",
+        limit=settings.throttle_ip_max_requests,
+        window_seconds=settings.throttle_window_seconds,
+    )
+    allowed_account = await throttle.consume(
+        f"reset:{client_ip}:{email}",
+        limit=settings.password_reset_max_requests,
+        window_seconds=settings.throttle_window_seconds,
+    )
+
+    if not allowed_ip or not allowed_account:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many password reset requests. Try again later.",
+            headers={"Retry-After": str(settings.throttle_window_seconds)},
+        )
+
     token = await accounts.request_password_reset(
         db,
-        str(payload.email),
+        email,
         request,
     )
     await db.commit()
@@ -225,17 +247,41 @@ async def verify_email(
 @router.post(
     "/email/resend",
     response_model=TokenIssueResponse,
+    status_code=status.HTTP_202_ACCEPTED,
 )
 async def resend_verification(
+    payload: ResendVerificationRequest,
     request: Request,
-    auth: AuthContext = Depends(require_csrf),
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
-    token = await accounts.issue_email_token(
+    enforce_trusted_origin(request)
+
+    client_ip = request.client.host if request.client else "unknown"
+    email = str(payload.email).strip().lower()
+
+    allowed_ip = await throttle.consume(
+        f"resend-ip:{client_ip}",
+        limit=settings.throttle_ip_max_requests,
+        window_seconds=settings.throttle_window_seconds,
+    )
+    allowed_account = await throttle.consume(
+        f"resend:{client_ip}:{email}",
+        limit=settings.email_resend_max_requests,
+        window_seconds=settings.throttle_window_seconds,
+    )
+
+    if not allowed_ip or not allowed_account:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many verification requests. Try again later.",
+            headers={"Retry-After": str(settings.throttle_window_seconds)},
+        )
+
+    token = await accounts.request_email_verification(
         db,
-        auth.user,
-        purpose="verify_email",
-        ttl_hours=accounts.EMAIL_TOKEN_TTL_HOURS,
+        email,
+        request,
     )
     await db.commit()
 
