@@ -5,6 +5,8 @@ multi-model conversations, response comparison, grounded knowledge work, and
 controlled agent tasks.
 
 > **Status:** Active development. Not production-ready and not a public beta.
+> The independent release-readiness audit classifies the current branch as
+> **NOT READY**; see `docs/RELEASE_READINESS.md` and `docs/SECURITY_AUDIT.md`.
 > Provider availability is reported honestly; only Mock is registered by
 > default. OpenAI is registered only when explicitly configured with a real key.
 
@@ -232,7 +234,7 @@ registration until email delivery and approved age assurance are configured.
 
 Latest verified in this repository:
 
-- Backend: **530 tests passed** (`python -m pytest -q`), dependency check clean.
+- Backend: **532 tests passed** (`python -m pytest -q`), dependency check clean.
 - Migrations: both migrations apply, downgrade, and re-upgrade on SQLite.
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
 - End-to-end: **5 Playwright Chromium tests passed** (registration,
@@ -254,6 +256,9 @@ review.
 - `docs/ARCHITECTURE.md`
 - `docs/API.md`
 - `docs/SECURITY.md`
+- `docs/SECURITY_AUDIT.md`
+- `docs/THREAT_MODEL.md`
+- `docs/RELEASE_READINESS.md`
 - `docs/DATABASE.md`
 - `docs/DEPLOYMENT.md`
 - `docs/PROVIDER_INTEGRATION.md`

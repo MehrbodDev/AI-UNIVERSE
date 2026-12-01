@@ -38,8 +38,10 @@ Alternatively, GitHub’s web UI can add the same file.
 
 All workflow commands were executed locally:
 
-- 530 backend tests passed, 1 upstream deprecation warning.
+- 532 backend tests passed, 1 upstream deprecation warning.
 - `pip check` equivalent passed (`uv pip check`).
 - Frontend typecheck, lint, and production build passed.
 - 5 Playwright Chromium tests passed.
 - Alembic upgrade, downgrade, and re-upgrade passed on SQLite.
+- Local commit `96bb562` adds `.github/workflows/ci.yml`; it is not on the
+  remote branch because the available token only has `repo` scope.
