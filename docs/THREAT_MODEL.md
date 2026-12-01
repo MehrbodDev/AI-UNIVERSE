@@ -1,7 +1,7 @@
 # AI UNIVERSE Threat Model
 
 **Date:** 2026-12-01  
-**Scope:** `agent/complete-ai-universe` at local HEAD `96bb562` / remote HEAD `800cb42`  
+**Scope:** `agent/complete-ai-universe`; remote HEAD `800cb42`, with unpushed local audit commits  
 **Method:** STRIDE, source review, configuration review, dependency audit, automated tests
 
 ## Assets
