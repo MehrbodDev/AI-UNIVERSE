@@ -27,7 +27,7 @@ validation is incomplete. Internal developer testing is appropriate.
 - Docker/Compose: syntax validated; **not launched** (no Docker/Podman runtime)
 - Redis: implemented and unit-tested with `fakeredis`; **real Redis not run**
 - PostgreSQL: configured but **not run**
-- GitHub Actions run 46727825482: **success** (Backend, Frontend, Browser E2E)
+- GitHub Actions: active with successful Backend, Frontend, and Browser E2E runs
 
 ## Release blockers
 
@@ -35,7 +35,6 @@ validation is incomplete. Internal developer testing is appropriate.
 | --- | --- | --- | --- |
 | SMTP delivery unvalidated | High | SMTP code + fake-server tests only; no real mail server | Validate real delivery, bounces, SPF/DKIM/DMARC |
 | Age assurance is self-declared | High | Date + attestation only | Approved assurance service or keep registration closed |
-| Draft PR pending | High | CI is green; PR not yet created | Create unmerged draft PR |
 | PostgreSQL untested | Medium | SQLite only in tests | Staging run with Postgres and migrations |
 | Real Redis untested | Medium | `fakeredis` only | Staging Redis validation and failover test |
 | Docker images unbuilt | Medium | No runtime available | Build/run Compose, verify health/migrations |
@@ -54,8 +53,8 @@ validation is incomplete. Internal developer testing is appropriate.
 | Real Redis/PostgreSQL/Docker validated | NOT DONE |
 | SMTP delivery validated to real mailboxes | BLOCKED |
 | Independently verified adult eligibility | BLOCKED |
-| CI workflow active with successful run | PASS (run 46727825482) |
-| PR created and reviewed | PENDING |
+| CI workflow active with successful run | PASS (see Actions) |
+| PR created and reviewed | DRAFT [#2](https://github.com/MehrbodDev/AI-UNIVERSE/pull/2) |
 | Production secrets/TLS/edge controls configured | NOT DONE |
 | Legal/privacy/provider reviews complete | NOT DONE |
 
