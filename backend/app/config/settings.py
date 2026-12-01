@@ -1,4 +1,6 @@
 
+from __future__ import annotations
+
 import os
 import ipaddress
 import json
@@ -7,7 +9,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -103,6 +111,17 @@ class AppSettings(BaseModel):
 
     expose_dev_tokens: bool = False
 
+    email_backend: str = "disabled"
+    email_from: str = "no-reply@ai-universe.local"
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False
+    smtp_timeout: float = Field(default=10.0, gt=0, le=60)
+    email_max_retries: int = Field(default=2, ge=1, le=5)
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: str) -> str:
@@ -153,6 +172,43 @@ class AppSettings(BaseModel):
                 )
 
         return normalized
+
+    @field_validator("email_backend")
+    @classmethod
+    def validate_email_backend(cls, value: str) -> str:
+        normalized = value.strip().lower()
+
+        if normalized not in {"disabled", "console", "smtp"}:
+            raise ValueError(
+                "EMAIL_BACKEND must be disabled, console, or smtp."
+            )
+
+        return normalized
+
+    @field_validator("email_from")
+    @classmethod
+    def validate_email_from(cls, value: str) -> str:
+        normalized = value.strip()
+
+        if not normalized or "@" not in normalized:
+            raise ValueError("EMAIL_FROM must be a valid email address.")
+
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_email_configuration(self) -> AppSettings:
+        if self.email_backend == "smtp":
+            if not self.smtp_host or not self.smtp_host.strip():
+                raise ValueError(
+                    "SMTP_HOST is required when EMAIL_BACKEND=smtp."
+                )
+
+            if self.smtp_starttls and self.smtp_ssl:
+                raise ValueError(
+                    "SMTP_STARTTLS and SMTP_SSL cannot both be enabled."
+                )
+
+        return self
 
     @field_validator("redis_url")
     @classmethod
@@ -394,6 +450,25 @@ def load_app_settings() -> AppSettings:
             os.getenv("EXPOSE_DEV_TOKENS", "false"),
             "EXPOSE_DEV_TOKENS",
         ),
+        email_backend=os.getenv("EMAIL_BACKEND", "disabled"),
+        email_from=os.getenv(
+            "EMAIL_FROM",
+            "no-reply@ai-universe.local",
+        ),
+        smtp_host=os.getenv("SMTP_HOST") or None,
+        smtp_port=os.getenv("SMTP_PORT", "587"),
+        smtp_username=os.getenv("SMTP_USERNAME") or None,
+        smtp_password=os.getenv("SMTP_PASSWORD") or None,
+        smtp_starttls=parse_env_bool(
+            os.getenv("SMTP_STARTTLS", "true"),
+            "SMTP_STARTTLS",
+        ),
+        smtp_ssl=parse_env_bool(
+            os.getenv("SMTP_SSL", "false"),
+            "SMTP_SSL",
+        ),
+        smtp_timeout=os.getenv("SMTP_TIMEOUT", "10"),
+        email_max_retries=os.getenv("EMAIL_MAX_RETRIES", "2"),
     )
 
 

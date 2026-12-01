@@ -101,7 +101,11 @@ export default function RegisterPage() {
 
               <div className="flex flex-wrap gap-2">
                 <Link
-                  href="/verify-email"
+                  href={
+                    verificationToken
+                      ? `/verify-email#token=${encodeURIComponent(verificationToken)}`
+                      : "/verify-email"
+                  }
                   className="flex-1 rounded-xl bg-blue-600 px-4 py-2.5 text-center text-sm font-semibold"
                 >
                   Verify email

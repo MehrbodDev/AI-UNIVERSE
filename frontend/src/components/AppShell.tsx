@@ -142,6 +142,20 @@ export function AppShell({
             </Link>
           ))}
 
+          {user?.role === "admin" && (
+            <Link
+              href="/admin"
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
+                isActive(pathname, "/admin")
+                  ? "bg-blue-500/15 font-semibold text-blue-300"
+                  : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+              }`}
+            >
+              <Icon name="shield" size={18} />
+              Administration
+            </Link>
+          )}
+
           <div className="mt-2 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
             {user ? (
               <>
@@ -219,6 +233,14 @@ export function AppShell({
                 {item.name}
               </Link>
             ))}
+            {user?.role === "admin" && (
+              <Link
+                href="/admin"
+                className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs text-slate-400"
+              >
+                Administration
+              </Link>
+            )}
             {user && (
               <button
                 type="button"

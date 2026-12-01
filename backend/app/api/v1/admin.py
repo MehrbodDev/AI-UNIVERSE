@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import AuthContext, require_admin, require_csrf
+from app.config.settings import settings
 from app.db.base import utcnow
 from app.db.models import UsageRecord, User
 from app.db.session import get_db
@@ -16,6 +17,17 @@ from app.schemas.admin import (
     AdminUserListResponse,
     AdminUserPublic,
     AdminUserUpdate,
+)
+from app.schemas.auth import (
+    InvitationCreateRequest,
+    InvitationCreatedResponse,
+    InvitationListResponse,
+)
+from app.services import invitations
+from app.services.email import (
+    EmailDeliveryError,
+    EmailSender,
+    get_email_sender,
 )
 
 
@@ -101,6 +113,90 @@ async def update_user(
     await db.refresh(user)
 
     return _user_public(user)
+
+
+def _require_admin(auth: AuthContext) -> None:
+    if auth.user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator access required.",
+        )
+
+
+@router.get("/invitations", response_model=InvitationListResponse)
+async def list_invitations(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _: AuthContext = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    items, total = await invitations.list_invitations(
+        db,
+        limit=limit,
+        offset=offset,
+    )
+
+    return InvitationListResponse(invitations=items, total=total)
+
+
+@router.post(
+    "/invitations",
+    response_model=InvitationCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_invitation(
+    payload: InvitationCreateRequest,
+    request: Request,
+    auth: AuthContext = Depends(require_csrf),
+    email_sender: EmailSender = Depends(get_email_sender),
+    db: AsyncSession = Depends(get_db),
+):
+    _require_admin(auth)
+
+    invitation, raw_token = await invitations.create_invitation(
+        db,
+        auth.user,
+        payload,
+        request,
+    )
+
+    if email_sender.configured:
+        try:
+            await email_sender.send(
+                invitation.email,
+                "You are invited to AI UNIVERSE",
+                (
+                    "You have been invited to AI UNIVERSE.\n\n"
+                    f"Invitation token:\n{raw_token}\n\n"
+                    f"Accept it at {settings.app_base_url.rstrip('/')}"
+                    "/invite\n\nThe invitation expires in 72 hours."
+                ),
+            )
+        except EmailDeliveryError:
+            pass
+
+    return InvitationCreatedResponse(
+        **invitations.to_invitation_public(invitation).model_dump(),
+        dev_token=raw_token if settings.expose_dev_tokens else None,
+    )
+
+
+@router.delete("/invitations/{invitation_id}")
+async def revoke_invitation(
+    invitation_id: str,
+    request: Request,
+    auth: AuthContext = Depends(require_csrf),
+    db: AsyncSession = Depends(get_db),
+):
+    _require_admin(auth)
+    await invitations.revoke_invitation(
+        db,
+        invitation_id,
+        auth.user,
+        request,
+    )
+
+    return {"status": "revoked"}
 
 
 @router.get("/usage", response_model=AdminUsageSummary)

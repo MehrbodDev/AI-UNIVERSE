@@ -38,6 +38,7 @@ from app.providers.lifecycle import (
 from app.providers.models import ProviderRequest, ProviderResponse
 from app.providers.registry import registry
 from app.services.accounts import ensure_bootstrap_admin
+from app.services.email import create_email_sender
 
 
 logger = logging.getLogger("ai_universe.startup")
@@ -53,6 +54,7 @@ async def lifespan(app: FastAPI):
 
     throttle = await create_throttle()
     app.state.throttle = throttle
+    app.state.email_sender = create_email_sender()
 
     # The bootstrap helper is a no-op unless all BOOTSTRAP_ADMIN_* variables
     # are present. It runs after migrations in production and after schema

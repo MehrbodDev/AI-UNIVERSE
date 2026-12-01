@@ -205,6 +205,42 @@ export interface AgentRunResponse {
   result: ProviderResult;
 }
 
+export interface AdminUser {
+  id: string;
+  email: string;
+  display_name: string | null;
+  role: string;
+  is_active: boolean;
+  email_verified: boolean;
+  created_at: string;
+}
+
+export interface AdminInvitation {
+  id: string;
+  email: string;
+  role: string;
+  created_at: string;
+  expires_at: string;
+  used_at: string | null;
+  revoked_at: string | null;
+  dev_token?: string | null;
+}
+
+export interface AdminInvitationList {
+  invitations: AdminInvitation[];
+  total: number;
+}
+
+export interface AdminUsage {
+  users: number;
+  requests_total: number;
+  requests_today: number;
+  input_tokens_total: number;
+  output_tokens_total: number;
+  cost_usd_total: number | null;
+  cost_available: boolean;
+}
+
 export interface SystemInfo {
   name: string;
   version: string;

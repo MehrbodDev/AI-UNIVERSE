@@ -21,7 +21,9 @@ async function register(page: Page, email: string) {
     page.getByText(`Account created for ${email}.`),
   ).toBeVisible();
 
-  const token = (await page.locator("code").first().innerText()).trim();
+  const tokenText = await page.locator("code").first().textContent();
+  const tokenMatch = (tokenText ?? "").match(/[A-Za-z0-9_-]{20,}/);
+  const token = tokenMatch?.[0] ?? "";
   expect(token.length).toBeGreaterThan(20);
 
   await page.getByRole("link", { name: "Verify email" }).click();
@@ -32,10 +34,14 @@ async function register(page: Page, email: string) {
   await login(page, email);
 }
 
-async function login(page: Page, email: string) {
+async function login(
+  page: Page,
+  email: string,
+  accountPassword: string = password,
+) {
   await page.goto("/login");
   await page.locator('input[type="email"]').fill(email);
-  await page.locator('input[type="password"]').fill(password);
+  await page.locator('input[type="password"]').fill(accountPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("http://127.0.0.1:3000/");
 }
@@ -168,6 +174,41 @@ test("knowledge base and agents use real backend workflows", async ({
     .fill("Summarize the test.");
   await page.getByRole("button", { name: "Run agent" }).click();
   await expect(page.getByText(/Latest run · E2E Agent/)).toBeVisible();
+});
+
+test("admin invitations provide controlled-beta onboarding", async ({
+  page,
+}) => {
+  await login(page, "admin@example.com", "AdminPassword123");
+  await page.goto("/admin");
+  await expect(page.getByText("Invite a beta user")).toBeVisible();
+
+  const invitedEmail = uniqueEmail("invitee");
+  await page.getByPlaceholder("Invitee email").fill(invitedEmail);
+  await page.getByRole("button", { name: "Create invitation" }).click();
+  await expect(page.getByText("Invitation created.")).toBeVisible();
+
+  const tokenText = await page.locator("code").first().textContent();
+  const tokenMatch = (tokenText ?? "").match(/[A-Za-z0-9_-]{20,}/);
+  const token = tokenMatch?.[0] ?? "";
+  expect(token.length).toBeGreaterThan(20);
+
+  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await page.goto(`/invite#token=${encodeURIComponent(token)}`);
+  await page.getByPlaceholder("Invitation token").fill(token);
+  await page.locator('input[type="date"]').fill("2000-01-01");
+  await page
+    .getByPlaceholder("Password (12+ characters)")
+    .fill(password);
+  await page.getByRole("checkbox").nth(0).check();
+  await page.getByRole("checkbox").nth(1).check();
+  await page.getByRole("button", { name: "Create verified account" }).click();
+
+  await expect(
+    page.getByText(`Account created for ${invitedEmail}.`),
+  ).toBeVisible();
+  await login(page, invitedEmail);
+  await expect(page.getByText(invitedEmail).first()).toBeVisible();
 });
 
 test("arena compares providers and account settings persist", async ({

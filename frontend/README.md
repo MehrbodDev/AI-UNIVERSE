@@ -45,6 +45,8 @@ backend must allow the frontend origin in `CORS_ORIGINS`.
 | `/account` | Profile, sessions, password, export, deletion |
 | `/login`, `/register` | Authentication |
 | `/forgot-password`, `/verify-email` | Token flows |
+| `/invite` | Controlled-beta invitation acceptance |
+| `/admin` | Admin invitations, users, and usage |
 
 ## Scripts
 

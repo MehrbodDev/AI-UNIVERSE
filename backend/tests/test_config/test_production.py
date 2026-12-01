@@ -12,6 +12,8 @@ def production_settings(**overrides) -> AppSettings:
         "expose_dev_tokens": False,
         "allow_public_registration": False,
         "enable_legacy_api": False,
+        "email_backend": "smtp",
+        "smtp_host": "smtp.example.com",
         "redis_url": "redis://redis:6379/0",
         "app_base_url": "https://app.example.com",
         "debug": False,
@@ -45,6 +47,7 @@ def test_development_configuration_is_not_restricted():
         ),
         ("redis_url", None, "REDIS_URL"),
         ("enable_legacy_api", True, "ENABLE_LEGACY_API"),
+        ("email_backend", "disabled", "EMAIL_BACKEND"),
         ("app_base_url", "http://localhost:3000", "HTTPS"),
         ("debug", True, "APP_DEBUG"),
         (

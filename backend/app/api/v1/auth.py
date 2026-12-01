@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import logging
+from urllib.parse import quote
+
 from fastapi import (
     APIRouter,
     Depends,
@@ -23,8 +26,14 @@ from app.config.settings import settings
 from app.core.throttle import Throttle, get_throttle
 from app.db.models import User
 from app.db.session import get_db
+from app.services.email import (
+    EmailDeliveryError,
+    EmailSender,
+    get_email_sender,
+)
 
 from app.schemas.auth import (
+    AcceptInvitationRequest,
     AuthResponse,
     ForgotPasswordRequest,
     LoginRequest,
@@ -36,10 +45,38 @@ from app.schemas.auth import (
     UserPublic,
     VerifyEmailRequest,
 )
-from app.services import accounts
+from app.services import accounts, invitations
 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+logger = logging.getLogger("ai_universe.auth")
+
+
+def _token_link(path: str, token: str) -> str:
+    return (
+        f"{settings.app_base_url.rstrip('/')}{path}"
+        f"#token={quote(token, safe='')}"
+    )
+
+
+async def _send_optional_email(
+    sender: EmailSender,
+    *,
+    to: str,
+    subject: str,
+    text: str,
+) -> None:
+    if not sender.configured:
+        return
+
+    try:
+        await sender.send(to, subject, text)
+    except EmailDeliveryError:
+        logger.warning(
+            "Non-blocking email delivery failure",
+            extra={"recipient_domain": to.rsplit("@", 1)[-1]},
+        )
 
 
 def enforce_trusted_origin(request: Request) -> None:
@@ -80,6 +117,7 @@ async def _auth_response(
 async def register(
     payload: RegisterRequest,
     request: Request,
+    email_sender: EmailSender = Depends(get_email_sender),
     db: AsyncSession = Depends(get_db),
 ):
     enforce_trusted_origin(request)
@@ -88,6 +126,18 @@ async def register(
         db,
         payload,
         request,
+    )
+
+    await _send_optional_email(
+        email_sender,
+        to=user.email,
+        subject="Verify your AI UNIVERSE email",
+        text=(
+            "Verify your AI UNIVERSE account using this single-use token:\n\n"
+            f"{verification_token}\n\n"
+            "Open the verification page and paste the token. "
+            "If you did not create this account, ignore this message."
+        ),
     )
 
     return RegistrationResponse(
@@ -165,6 +215,27 @@ async def me(
 
 
 @router.post(
+    "/accept-invite",
+    response_model=UserPublic,
+    status_code=status.HTTP_201_CREATED,
+)
+async def accept_invite(
+    payload: AcceptInvitationRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    enforce_trusted_origin(request)
+
+    user = await invitations.accept_invitation(
+        db,
+        payload,
+        request,
+    )
+
+    return accounts.serialize_user(user)
+
+
+@router.post(
     "/password/forgot",
     response_model=TokenIssueResponse,
     status_code=status.HTTP_202_ACCEPTED,
@@ -173,6 +244,7 @@ async def forgot_password(
     payload: ForgotPasswordRequest,
     request: Request,
     throttle: Throttle = Depends(get_throttle),
+    email_sender: EmailSender = Depends(get_email_sender),
     db: AsyncSession = Depends(get_db),
 ):
     enforce_trusted_origin(request)
@@ -204,6 +276,19 @@ async def forgot_password(
         request,
     )
     await db.commit()
+
+    if token:
+        await _send_optional_email(
+            email_sender,
+            to=email,
+            subject="Reset your AI UNIVERSE password",
+            text=(
+                "Use this single-use password reset token:\n\n"
+                f"{token}\n\n"
+                "The token expires in one hour. "
+                "If you did not request this, ignore this message."
+            ),
+        )
 
     return TokenIssueResponse(
         dev_token=token if settings.expose_dev_tokens else None,
@@ -253,6 +338,7 @@ async def resend_verification(
     payload: ResendVerificationRequest,
     request: Request,
     throttle: Throttle = Depends(get_throttle),
+    email_sender: EmailSender = Depends(get_email_sender),
     db: AsyncSession = Depends(get_db),
 ):
     enforce_trusted_origin(request)
@@ -284,6 +370,18 @@ async def resend_verification(
         request,
     )
     await db.commit()
+
+    if token:
+        await _send_optional_email(
+            email_sender,
+            to=email,
+            subject="Verify your AI UNIVERSE email",
+            text=(
+                "Use this single-use email verification token:\n\n"
+                f"{token}\n\n"
+                "If you did not request this, ignore this message."
+            ),
+        )
 
     return TokenIssueResponse(
         dev_token=token if settings.expose_dev_tokens else None,

@@ -12,6 +12,17 @@ services:
       EXPOSE_DEV_TOKENS: "false"
       CORS_ORIGINS: http://localhost:3000
       APP_BASE_URL: http://localhost:3000
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_DATE_OF_BIRTH: ${BOOTSTRAP_ADMIN_DATE_OF_BIRTH:-1990-01-01}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-disabled}
+      EMAIL_FROM: ${EMAIL_FROM:-no-reply@ai-universe.local}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
     volumes:
       - backend-data:/data
     depends_on:

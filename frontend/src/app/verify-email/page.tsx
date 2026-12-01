@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Icon } from "@/components/Icon";
 import { apiFetch } from "@/lib/api";
@@ -14,6 +14,14 @@ export default function VerifyEmailPage() {
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
   const [devToken, setDevToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    const hash = window.location.hash;
+
+    if (hash.startsWith("#token=")) {
+      setToken(decodeURIComponent(hash.slice("#token=".length)));
+    }
+  }, []);
 
   async function verify(event: React.FormEvent) {
     event.preventDefault();

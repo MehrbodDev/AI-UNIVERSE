@@ -42,6 +42,12 @@ def validate_production_settings(
             "legacy chat endpoints bypass authentication and quotas"
         )
 
+    if current.email_backend != "smtp":
+        problems.append(
+            "EMAIL_BACKEND must be smtp in production for verification, "
+            "password reset, and invitations"
+        )
+
     if not current.redis_url:
         problems.append(
             "REDIS_URL is required for shared throttling"

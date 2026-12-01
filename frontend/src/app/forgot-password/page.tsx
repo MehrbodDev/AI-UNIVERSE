@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Icon } from "@/components/Icon";
 import { apiFetch } from "@/lib/api";
@@ -15,6 +15,14 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState("");
   const [requesting, setRequesting] = useState(false);
   const [resetting, setResetting] = useState(false);
+
+  useEffect(() => {
+    const hash = window.location.hash;
+
+    if (hash.startsWith("#token=")) {
+      setToken(decodeURIComponent(hash.slice("#token=".length)));
+    }
+  }, []);
 
   async function requestReset(event: React.FormEvent) {
     event.preventDefault();
