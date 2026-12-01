@@ -248,7 +248,7 @@ registration until email delivery and approved age assurance are configured.
 
 Latest verified in this repository:
 
-- Backend: **543 tests passed** (`python -m pytest -q`), dependency check clean.
+- Backend: **544 tests passed** (`python -m pytest -q`), dependency check clean.
 - Migrations: all three migrations upgrade, downgrade, and re-upgrade on SQLite.
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
 - End-to-end: **6 Playwright Chromium tests passed** (registration,

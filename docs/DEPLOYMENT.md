@@ -52,7 +52,9 @@ Email verification is mandatory before login. Email delivery supports
 `EMAIL_BACKEND=smtp` with configurable SMTP host/port/TLS/credentials and retry
 policy; tests use a fake SMTP server. Real SMTP delivery still requires a
 verified provider account and must be validated in staging. Development may use
-`EXPOSE_DEV_TOKENS=true` for tokens.
+`EXPOSE_DEV_TOKENS=true` for tokens. Registration and invitation creation return
+503 if configured SMTP delivery fails; generic reset/resend responses remain
+202 to avoid account enumeration.
 
 When public registration is disabled, administrators invite controlled-beta
 users from `/admin`. Invitation tokens are hashed, expire after 72 hours, are
