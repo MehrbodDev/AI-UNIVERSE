@@ -15,8 +15,9 @@
   onboarding path while public registration is disabled.
 - Verification/reset tokens are hashed at rest, expire, are single-use, and
   resending invalidates older unused verification tokens.
-- Redis-backed login, password-reset, and verification-resend throttling with
-  IP and IP+account keys. Production startup fails closed without `REDIS_URL`.
+- Redis-backed login, password-reset request/completion, and verification-resend
+  throttling with IP and account/token keys. Production startup fails closed
+  without `REDIS_URL`.
 - Adult eligibility enforced on the server during registration and bootstrap
   administrator creation, including future/invalid date rejection.
 - Fail-closed production checks for secure cookies, no dev tokens, no public

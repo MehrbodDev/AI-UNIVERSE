@@ -252,7 +252,7 @@ ruff check app tests --select F  -> All checks passed
 | Registration requires adult eligibility and consent | **Verified** | `RegisterRequest` validators + tests for under-18/terms/attestation |
 | Registration does not create a session | **Verified** | no cookie/session response; `test_registration_does_not_create_an_authenticated_session` |
 | Login rejects unverified accounts | **Verified** | `test_registration...` and login 403 test |
-| Password reset/resend throttled | **Verified** | `test_password_reset_requests_are_throttled`, `test_email_resend_requests_are_throttled` |
+| Password reset/resend throttled | **Verified** | request and completion throttle tests |
 | SMTP transport interface | **Implemented; fake-tested** | `test_smtp_sender_sends_expected_message`, failure test; real server unvalidated |
 | Admin invitation onboarding | **Verified** | create/list/revoke/expire/single-use API tests and Playwright journey |
 | Production requires shared Redis throttle | **Verified** | `test_production_requires_shared_throttle`, `validate_production_settings` |

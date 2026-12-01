@@ -14,6 +14,7 @@ and orchestration tests plus new coverage for:
 - registration, age policy (including bootstrap), password policy, login throttling
 - registration email verification, login-before-verification rejection,
   expiring/reused/resend tokens, public resend
+- password reset completion throttling
 - SMTP email transport with fake server and retry/fail-closed tests
 - admin invitation creation, revocation, expiration, single-use acceptance
 - Redis and in-memory throttling, production fail-closed configuration

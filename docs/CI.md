@@ -42,7 +42,7 @@ Alternatively, GitHub’s web UI can add the same file.
 
 All workflow commands were executed locally:
 
-- 542 backend tests passed, 1 upstream deprecation warning.
+- 543 backend tests passed, 1 upstream deprecation warning.
 - `pip check` equivalent passed (`uv pip check`).
 - Frontend typecheck, lint, and production build passed.
 - 6 Playwright Chromium tests passed.
