@@ -8,19 +8,20 @@
 
 ## Classification
 
-# NOT READY
+# INTERNAL TESTING ONLY
 
-This is **not** a production candidate, public beta, or controlled beta
-candidate. Local build/test evidence is strong, but release-blocking product,
-compliance, CI, and runtime-validation gaps remain.
+The product has working core internet-facing workflows, but it is **not** a
+controlled beta candidate or production candidate. Real SMTP delivery and
+independently verified adult eligibility remain unresolved, and CI/runtime
+validation is incomplete. Internal developer testing is appropriate.
 
 ## Evidence reviewed
 
-- Full backend suite: **532 passed**, 1 upstream Starlette deprecation warning
+- Full backend suite: **542 passed**, 1 upstream Starlette deprecation warning
 - Frontend: `npm ci`, TypeScript, ESLint, production build passed
-- Browser E2E: **5 Playwright Chromium tests passed**
+- Browser E2E: **6 Playwright Chromium tests passed**
 - Alembic: upgrade → downgrade → re-upgrade passed on SQLite; final revision
-  `8694e2872d52`
+  `e426be15dfcc`
 - Dependency audits: `pip-audit` no known vulnerabilities; `npm audit` 0
 - Bandit and Ruff: no findings
 - Docker/Compose: syntax validated; **not launched** (no Docker/Podman runtime)
@@ -31,9 +32,9 @@ compliance, CI, and runtime-validation gaps remain.
 
 | Blocker | Severity | Evidence | Required action |
 | --- | --- | --- | --- |
-| No real email delivery | High | No SMTP/client; production registration blocked and dev tokens only | Integrate email provider and delivery tests |
+| SMTP delivery unvalidated | High | SMTP code + fake-server tests only; no real mail server | Validate real delivery, bounces, SPF/DKIM/DMARC |
 | Age assurance is self-declared | High | Date + attestation only | Approved assurance service or keep registration closed |
-| CI workflow not on GitHub | High | PAT lacks `workflow` scope; remote branch lacks `.github/workflows/ci.yml` | Grant scope, push `96bb562`, run workflow |
+| CI workflow not on GitHub | High | PAT lacks `workflow` scope; remote branch lacks `.github/workflows/ci.yml` | Grant scope, push local commits, run workflow |
 | No PR / no CI run | High | No Actions run exists; no PR created | After CI, open unmerged PR |
 | PostgreSQL untested | Medium | SQLite only in tests | Staging run with Postgres and migrations |
 | Real Redis untested | Medium | `fakeredis` only | Staging Redis validation and failover test |
@@ -49,8 +50,9 @@ compliance, CI, and runtime-validation gaps remain.
 | Frontend typecheck/lint/build pass | PASS (local) |
 | Browser E2E pass | PASS (local) |
 | Migrations upgrade/downgrade/re-upgrade | PASS (SQLite) |
+| Controlled invitation workflow | PASS (local) |
 | Real Redis/PostgreSQL/Docker validated | NOT DONE |
-| Email verification usable by real users | BLOCKED |
+| SMTP delivery validated to real mailboxes | BLOCKED |
 | Independently verified adult eligibility | BLOCKED |
 | CI workflow active with successful run | BLOCKED |
 | PR created and reviewed | NOT DONE |
@@ -59,14 +61,16 @@ compliance, CI, and runtime-validation gaps remain.
 
 ## Why not “CONTROLLED BETA CANDIDATE”
 
-A controlled beta still requires a way for invited users to verify email and a
-defensible adult-eligibility process. Neither exists. CI evidence is also absent,
-and the runtime stack has not been exercised with real Redis/PostgreSQL/Docker.
+An invitation workflow and SMTP interface now exist, so controlled access is
+designed. However, real SMTP delivery has not been validated against a mail
+server, and adult eligibility is still self-declared rather than independently
+verified. CI is absent and the runtime stack has not been exercised with real
+Redis/PostgreSQL/Docker. Those are mandatory for a controlled external beta.
 The application is suitable for internal developer testing only.
 
 ## Security audit
 
-See `docs/SECURITY_AUDIT.md`. Highest open items are the lack of real email
+See `docs/SECURITY_AUDIT.md`. Highest open items are unvalidated real SMTP
 delivery, self-declared age assurance, unpushed CI workflow, non-atomic login
 quota throttling, and the non-absolute spend cap. High finding F-01
 (unauthenticated legacy chat endpoints) was fixed in this branch and disabled by
@@ -74,8 +78,8 @@ production validation.
 
 ## Exact path to move forward
 
-1. Integrate transactional email delivery and validate verification/reset end to
-   end.
+1. Configure a real SMTP provider and validate verification/reset/invitation
+   delivery end to end, including bounces.
 2. Implement or contract approved age assurance; until then keep public
    registration disabled.
 3. Grant the GitHub token `workflow` scope; push local `96bb562`; run CI:
@@ -93,7 +97,7 @@ production validation.
 ## Final statement
 
 AI UNIVERSE currently provides a functional, test-backed internal workspace with
-verified-email policy, Redis-backed throttling, spend reservations, persistent
-private conversations, knowledge/agent workflows, and fail-closed production
-configuration. It is **NOT READY** for public or controlled release until the
-blockers above are closed.
+verified-email policy, SMTP interface, invitation onboarding, Redis-backed
+throttling, spend reservations, persistent private conversations,
+knowledge/agent workflows, and fail-closed production configuration. It is
+**INTERNAL TESTING ONLY** until the blockers above are closed.

@@ -25,6 +25,7 @@ Interactive documentation is available at `/docs` and the OpenAPI schema at
 | POST | `/auth/password/reset` | Single-use, expiring token; revokes sessions |
 | POST | `/auth/email/verify` | Single-use, expiring token |
 | POST | `/auth/email/resend` | Public, generic 202, rate-limited; invalidates old token |
+| POST | `/auth/accept-invite` | Public, single-use expiring invitation token |
 
 ### Conversations
 
@@ -83,6 +84,9 @@ Interactive documentation is available at `/docs` and the OpenAPI schema at
 | --- | --- |
 | GET | `/admin/users` |
 | PATCH | `/admin/users/{id}` |
+| GET | `/admin/invitations` |
+| POST | `/admin/invitations` |
+| DELETE | `/admin/invitations/{id}` |
 | GET | `/admin/usage` |
 
 All errors include a safe `detail` value. Validation errors are sanitized and

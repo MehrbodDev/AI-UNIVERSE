@@ -31,9 +31,10 @@
 3. FastAPI ↔ SQL database
 4. FastAPI ↔ Redis throttle backend
 5. FastAPI ↔ external provider APIs (TLS, DNS/IP validation)
-6. FastAPI ↔ uploaded knowledge documents (text-only ingestion)
-7. Container/host ↔ reverse proxy and secrets manager
-8. CI/CD ↔ GitHub repository and workflow permissions
+6. FastAPI ↔ SMTP provider (token delivery)
+7. FastAPI ↔ uploaded knowledge documents (text-only ingestion)
+8. Container/host ↔ reverse proxy and secrets manager
+9. CI/CD ↔ GitHub repository and workflow permissions
 
 ## Data flows
 
@@ -83,6 +84,7 @@
 - Production is expected behind a TLS reverse proxy with rate limiting at the edge.
 - Redis is required in production for shared throttling; local tests use `fakeredis`.
 - PostgreSQL is the intended production database; SQLite is used for local/test.
-- Email delivery and government-grade age assurance are **not implemented**.
+- SMTP delivery is implemented but has not been validated against a real mail
+  server; government-grade age assurance is **not implemented**.
 - No container runtime was available for Docker validation.
 - The threat model does not cover physical security, cloud account compromise, or provider-side breaches.

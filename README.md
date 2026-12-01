@@ -4,11 +4,12 @@
 multi-model conversations, response comparison, grounded knowledge work, and
 controlled agent tasks.
 
-> **Status:** Active development. Not production-ready and not a public beta.
-> The independent release-readiness audit classifies the current branch as
-> **NOT READY**; see `docs/RELEASE_READINESS.md` and `docs/SECURITY_AUDIT.md`.
-> Provider availability is reported honestly; only Mock is registered by
-> default. OpenAI is registered only when explicitly configured with a real key.
+> **Status:** Internal testing only. Not production-ready and not a public
+> beta. The release-readiness audit classifies the current branch as
+> **INTERNAL TESTING ONLY**; see `docs/RELEASE_READINESS.md` and
+> `docs/SECURITY_AUDIT.md`. Provider availability is reported honestly; only
+> Mock is registered by default. OpenAI is registered only when explicitly
+> configured with a real key.
 
 ## What is implemented
 
@@ -22,6 +23,11 @@ controlled agent tasks.
   server-side sessions, session expiry/revocation, single-use email verification
   tokens, password reset tokens, role-based access control. Login requires a
   verified email; registration does not create a session.
+- Provider-independent email delivery with disabled, console, and SMTP
+  transports; verification, reset, and invitation emails; fake-transport tests.
+- Controlled-beta invitations: admin-created, hashed, expiring, single-use,
+  email-delivered, revocable; invite acceptance creates a verified account.
+- Admin API and UI for invitations, users, and usage.
 - CSRF protection, Redis-backed login/password-reset/verification throttling,
   request-size limits, security headers, request correlation IDs, sanitized
   validation/error responses, and fail-closed production configuration checks.
@@ -51,7 +57,7 @@ controlled agent tasks.
 - Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4.
 - Routes: `/`, `/chat`, `/arena`, `/research`, `/classroom`, `/code-studio`,
   `/knowledge`, `/creative`, `/agents`, `/settings`, `/account`, `/login`,
-  `/register`, `/forgot-password`, `/verify-email`.
+  `/register`, `/forgot-password`, `/verify-email`, `/invite`, `/admin`.
 - Responsive application shell, authentication state, sign-in gate, persisted
   conversations, provider selection, independent response cards, copy, retry,
   rename/delete, usage display, preferences, sessions, export, deletion, and
@@ -62,12 +68,12 @@ controlled agent tasks.
 
 | Item | State | Reason |
 | --- | --- | --- |
-| Email delivery | Blocked | No SMTP/provider configured; development tokens only with `EXPOSE_DEV_TOKENS=true` |
+| Email delivery | Implemented interface | SMTP transport exists and is tested with a fake server; **real SMTP delivery is unvalidated** |
 | Government-grade age assurance | Not implemented | Requires an approved vendor/legal review; registration is self-declared |
 | Production public registration | Blocked | Startup validation rejects it until email delivery and approved age assurance exist |
 | OpenAI live verification | Requires credentials | Adapter/factory/tests exist; live calls need an authorized key |
 | 10 external providers | Planned | Official API, licensing, regional, and age review not complete |
-| Browser E2E suite | Implemented | 5 Chromium journeys; deeper coverage remains |
+| Browser E2E suite | Implemented | 6 Chromium journeys; deeper coverage remains |
 | MFA, WAF, edge rate limits | Not implemented | Production hardening backlog |
 | Localized UI | Preference stored only | No translations yet |
 | Image/audio/video generation | Not exposed | No authorized provider configured |
@@ -182,6 +188,14 @@ EXPOSE_DEV_TOKENS=false
 REDIS_URL=redis://your-redis:6379/0
 CORS_ORIGINS=https://your-frontend.example
 APP_BASE_URL=https://your-frontend.example
+EMAIL_BACKEND=smtp
+EMAIL_FROM=no-reply@your-domain.example
+SMTP_HOST=smtp.your-provider.example
+SMTP_PORT=587
+SMTP_USERNAME=...
+SMTP_PASSWORD=...
+SMTP_STARTTLS=true
+SMTP_SSL=false
 ```
 
 Production startup fails closed unless cookies are secure, development tokens
@@ -234,11 +248,12 @@ registration until email delivery and approved age assurance are configured.
 
 Latest verified in this repository:
 
-- Backend: **532 tests passed** (`python -m pytest -q`), dependency check clean.
-- Migrations: both migrations apply, downgrade, and re-upgrade on SQLite.
+- Backend: **542 tests passed** (`python -m pytest -q`), dependency check clean.
+- Migrations: all three migrations upgrade, downgrade, and re-upgrade on SQLite.
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
-- End-to-end: **5 Playwright Chromium tests passed** (registration,
-  verification, persistent chat, account deletion, knowledge/agents, Arena).
+- End-to-end: **6 Playwright Chromium tests passed** (registration,
+  verification, persistent chat, account deletion, knowledge/agents, admin
+  invitations, Arena).
 - API persistence: covered across a fresh application lifespan.
 
 Exact commands are in `docs/TESTING.md`.

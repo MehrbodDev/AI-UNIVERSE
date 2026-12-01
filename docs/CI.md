@@ -22,9 +22,13 @@ run exists.
 
 ## Activation
 
-A maintainer with the `workflow` scope should run:
+A maintainer with the `workflow` scope should push the local audit tip
+(which already includes the workflow commit), or recreate the file from
+`docs/ci-workflow.yml`:
 
 ```bash
+git push origin agent/complete-ai-universe
+# or, on a checkout without the workflow commit:
 mkdir -p .github/workflows
 cp docs/ci-workflow.yml .github/workflows/ci.yml
 git add .github/workflows/ci.yml
@@ -38,10 +42,10 @@ Alternatively, GitHub’s web UI can add the same file.
 
 All workflow commands were executed locally:
 
-- 532 backend tests passed, 1 upstream deprecation warning.
+- 542 backend tests passed, 1 upstream deprecation warning.
 - `pip check` equivalent passed (`uv pip check`).
 - Frontend typecheck, lint, and production build passed.
-- 5 Playwright Chromium tests passed.
+- 6 Playwright Chromium tests passed.
 - Alembic upgrade, downgrade, and re-upgrade passed on SQLite.
 - Local commit `96bb562` adds `.github/workflows/ci.yml`; it is not on the
   remote branch because the available token only has `repo` scope.

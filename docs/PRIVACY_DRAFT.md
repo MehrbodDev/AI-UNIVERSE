@@ -7,8 +7,8 @@
 
 - Account email, display name, Argon2 password hash, role, date of birth, and
   account timestamps.
-- Verification and password-reset token hashes with expiry and single-use
-  status.
+- Verification/reset/invitation token hashes with expiry and single-use status.
+- Email address and delivery status for verification, reset, and invitations.
 - Conversations, prompts, provider replies, selected providers, and model names
   when conversation storage is enabled.
 - Provider usage metadata: request counts, status, token counts when reported,

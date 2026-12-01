@@ -23,7 +23,7 @@ source/config evidence only.
 | ID | Severity | Status | Finding |
 | --- | --- | --- | --- |
 | F-01 | High | Fixed in branch | Legacy `/api/chat` and `/api/chat/multi` were unauthenticated and bypassed quotas |
-| F-02 | High | Open / release blocker | No real email delivery, so production users cannot complete verification |
+| F-02 | High | Open / validation blocker | SMTP transport exists, but no real mail server delivery has been validated |
 | F-03 | High | Open / release blocker | Adult eligibility is self-declared, not independently verified |
 | F-04 | High | Open / release blocker | CI workflow cannot be pushed; no actual Actions run |
 | F-05 | Medium | Fixed in branch | Expired/cancelled spend reservations could be released without accounting |
@@ -59,24 +59,25 @@ Regression test: `test_legacy_endpoints_can_be_disabled`.
 
 **Status:** confirmed and fixed in this branch.
 
-### F-02 — No email delivery means verification is unusable in production (High, open)
+### F-02 — SMTP delivery exists but is not live-validated (High, open)
 
-**Location:** `backend/app/services/accounts.py` (`issue_email_token`,
-`request_email_verification`), `backend/app/api/v1/auth.py` (verify/resend),
+**Location:** `backend/app/services/email.py`,
+`backend/app/api/v1/auth.py`, `backend/app/config/settings.py`,
 `backend/.env.example`.
 
-**Evidence:** Tokens are generated and hashed; no SMTP/client delivery exists.
-Tokens are returned only when `EXPOSE_DEV_TOKENS=true`. Production validation
-forces `ALLOW_PUBLIC_REGISTRATION=false` and `EXPOSE_DEV_TOKENS=false`, so a
-production registrant cannot receive a token and cannot log in.
+**Evidence:** A provider-independent sender supports `disabled`, `console`, and
+`smtp` backends with STARTTLS/SSL, authentication, bounded retries, and no body
+logging. Verification, reset, and invitation routes send mail when configured.
+Tests use a fake SMTP server. No real SMTP account/server was available, so
+delivery, SPF/DKIM/DMARC, bounce handling, and provider reputation were not
+validated.
 
-**Impact:** No self-service onboarding in production; release blocker. Not a
-token confidentiality issue, because development exposure is disabled in
-production.
+**Impact:** Invited or public users cannot be relied upon to receive tokens until
+staging delivery is proven. This remains a release blocker.
 
-**Remediation:** Integrate a transactional email provider, queue, retry, bounce
-handling, and verified sender domain; then add end-to-end delivery tests before
-enabling public registration.
+**Remediation:** Configure a verified transactional email provider, validate
+delivery to real mailboxes, monitor bounces, and test password-reset and
+invitation delivery end to end.
 
 ### F-03 — Adult eligibility is self-declared (High, open)
 
@@ -252,6 +253,8 @@ ruff check app tests --select F  -> All checks passed
 | Registration does not create a session | **Verified** | no cookie/session response; `test_registration_does_not_create_an_authenticated_session` |
 | Login rejects unverified accounts | **Verified** | `test_registration...` and login 403 test |
 | Password reset/resend throttled | **Verified** | `test_password_reset_requests_are_throttled`, `test_email_resend_requests_are_throttled` |
+| SMTP transport interface | **Implemented; fake-tested** | `test_smtp_sender_sends_expected_message`, failure test; real server unvalidated |
+| Admin invitation onboarding | **Verified** | create/list/revoke/expire/single-use API tests and Playwright journey |
 | Production requires shared Redis throttle | **Verified** | `test_production_requires_shared_throttle`, `validate_production_settings` |
 | Unknown external cost cannot bypass limit | **Verified by tests** | `test_unpriced_external_usage_is_marked_unknown_and_blocks_limit` |
 | Concurrent spend reservations prevent oversubscription | **Partially verified** | sequential reservation test; DB row locking not load-tested |
@@ -267,5 +270,7 @@ ruff check app tests --select F  -> All checks passed
 - Admin authorization and self-demotion guard.
 - Knowledge uploads are text-only, size-limited, NUL-rejected, filename-sanitized, never executed.
 - Agents have no shell/filesystem/network/tool access; provider must be registered.
+- Beta invitations are admin-created, hashed, expiring, single-use, revocable, and email-delivered when configured.
+- SMTP transport does not log message bodies; disabled dev transport is explicit.
 - Provider credentials stay backend-only; provider errors are sanitized.
 - Existing TLS/DNS/SSRF/redirect protections remain in the secure transport.

@@ -32,16 +32,32 @@ EXPOSE_DEV_TOKENS=false
 REDIS_URL=redis://your-redis:6379/0
 CORS_ORIGINS=https://your-frontend.example
 APP_BASE_URL=https://your-frontend.example
+EMAIL_BACKEND=smtp
+EMAIL_FROM=no-reply@your-domain.example
+SMTP_HOST=smtp.your-provider.example
+SMTP_PORT=587
+SMTP_USERNAME=...
+SMTP_PASSWORD=...
+SMTP_STARTTLS=true
+SMTP_SSL=false
+SMTP_TIMEOUT=10
+EMAIL_MAX_RETRIES=2
 ```
 
 Production startup validates these settings and refuses to run with insecure
-cookies, dev tokens, public registration, debug mode, missing Redis, auto-created
-schema, or non-HTTPS app/CORS origins.
+cookies, dev tokens, public registration, debug mode, missing Redis, missing
+SMTP, auto-created schema, or non-HTTPS app/CORS origins.
 
-Email verification is mandatory before login. Email delivery is not yet
-implemented, so production public registration must remain disabled; users must
-be provisioned by an administrator until SMTP is integrated. Development can use
-`EXPOSE_DEV_TOKENS=true` to retrieve tokens locally.
+Email verification is mandatory before login. Email delivery supports
+`EMAIL_BACKEND=smtp` with configurable SMTP host/port/TLS/credentials and retry
+policy; tests use a fake SMTP server. Real SMTP delivery still requires a
+verified provider account and must be validated in staging. Development may use
+`EXPOSE_DEV_TOKENS=true` for tokens.
+
+When public registration is disabled, administrators invite controlled-beta
+users from `/admin`. Invitation tokens are hashed, expire after 72 hours, are
+single-use, and are revoked when reissued. The invitee accepts at `/invite`,
+sets a password and date of birth, and receives an already-verified account.
 
 For spend limits, set `MONTHLY_SPEND_LIMIT_USD` and provide
 `PROVIDER_PRICING_JSON` entries with `input_per_million`, `output_per_million`,

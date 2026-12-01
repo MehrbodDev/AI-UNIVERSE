@@ -9,6 +9,10 @@
   authenticated requests require `X-CSRF-Token`.
 - Session expiry, revocation, and “revoke other sessions”.
 - Registration does not create a session; login requires a verified email.
+- Provider-independent SMTP email transport supports verification, reset, and
+  invitation mail; development `console` mode never logs message bodies.
+- Admin invitations are hashed, expiring, single-use, revocable, and the only
+  onboarding path while public registration is disabled.
 - Verification/reset tokens are hashed at rest, expire, are single-use, and
   resending invalidates older unused verification tokens.
 - Redis-backed login, password-reset, and verification-resend throttling with
@@ -41,9 +45,9 @@
 - **Age assurance is self-declared** (date of birth plus attestation). This is
   not government-ID-grade verification. Production startup rejects public
   registration until email delivery and approved age assurance exist.
-- **Email delivery is not implemented.** Verification and password-reset tokens
-  are generated and can be exposed only with `EXPOSE_DEV_TOKENS=true`. A real
-  email provider must be integrated before public use.
+- **Email delivery** supports SMTP but has not been validated against a real
+  mail server. Configure `EMAIL_BACKEND=smtp` and verify staging delivery before
+  enabling any public or invited production use.
 - Redis throttling is implemented and required in production; a local in-memory
   backend is used only in development/testing.
 - No MFA, WAF, or edge rate limiting is configured.

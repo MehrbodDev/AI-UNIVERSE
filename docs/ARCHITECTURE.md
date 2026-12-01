@@ -15,6 +15,7 @@ database.
   provider status, knowledge retrieval, agents, and account lifecycle.
 - `app/providers/` — provider abstraction, registry, factory, lifecycle,
   catalog, adapters, and structured errors.
+- `app/services/email.py` — disabled/console/SMTP email transports.
 - `app/core/` — shared secure HTTP client, network security, middleware,
   throttling, and error handling.
 - `app/db/` — SQLAlchemy models and async session management.
@@ -43,6 +44,7 @@ database.
 | `user_preferences` | Theme, language, history, retention, motion |
 | `auth_sessions` | Hashed opaque tokens, CSRF hash, expiry, revocation |
 | `email_tokens` | Hashed verification/reset tokens |
+| `invitations` | Hashed, expiring, single-use beta invitations |
 | `conversations` | Owner, title, module, selected providers |
 | `messages` | User/assistant messages, provider metadata, usage |
 | `usage_records` | Per-provider request accounting and cost-known flags |

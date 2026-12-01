@@ -14,6 +14,8 @@ and orchestration tests plus new coverage for:
 - registration, age policy (including bootstrap), password policy, login throttling
 - registration email verification, login-before-verification rejection,
   expiring/reused/resend tokens, public resend
+- SMTP email transport with fake server and retry/fail-closed tests
+- admin invitation creation, revocation, expiration, single-use acceptance
 - Redis and in-memory throttling, production fail-closed configuration
 - session cookies, expiry/revocation, logout, CSRF, password reset
 - persistent conversations, retries, ownership isolation
@@ -52,8 +54,8 @@ DATABASE_URL=sqlite+aiosqlite:////tmp/test.db alembic upgrade head
 A Playwright Chromium suite covers registration, email verification, dashboard
 loading, provider loading, a multi-provider conversation, persistence after
 reload, logout/login, account deletion, knowledge upload/ask, agent
-configuration/run, Arena comparison, preference persistence, and account
-session display.
+configuration/run, admin invitation onboarding, Arena comparison, preference
+persistence, and account session display.
 
 ```bash
 cd frontend
@@ -63,7 +65,7 @@ E2E_BACKEND_PYTHON=python npm run test:e2e
 
 The Playwright config starts the backend with a temporary SQLite database,
 `EXPOSE_DEV_TOKENS=true` for the verification flow, and starts the Next.js
-development server automatically. Latest local result: **5 passed**.
+development server automatically. Latest local result: **6 passed**.
 
 Critical API journeys are also covered by `tests/test_api_v1/`, including a test
 that creates a conversation in one application lifespan and reads it after a
