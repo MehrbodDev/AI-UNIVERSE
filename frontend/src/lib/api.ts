@@ -57,6 +57,10 @@ function readCookie(name: string): string | null {
   return entry ? decodeURIComponent(entry.slice(prefix.length)) : null;
 }
 
+function readCsrfCookie(): string | null {
+  return readCookie("aiu_csrf") ?? readCookie("__Host-aiu_csrf");
+}
+
 function parseErrorPayload(
   payload: unknown,
 ): { message: string; code: string; details: unknown } {
@@ -109,7 +113,7 @@ export async function apiFetch<T>(
   }
 
   if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
-    const csrfToken = readCookie("aiu_csrf");
+    const csrfToken = readCsrfCookie();
 
     if (csrfToken) {
       headers.set("X-CSRF-Token", csrfToken);
@@ -157,7 +161,7 @@ export async function apiDownload(
   path: string,
   filename: string,
 ): Promise<void> {
-  const csrfToken = readCookie("aiu_csrf");
+  const csrfToken = readCsrfCookie();
   const headers = new Headers();
 
   if (csrfToken) {

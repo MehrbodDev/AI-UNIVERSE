@@ -39,7 +39,7 @@ export default function RegisterPage() {
         age_attestation: form.age_attestation,
       });
 
-      setRegisteredEmail(data.user.email);
+      setRegisteredEmail(data.email);
       setVerificationToken(data.verification_token);
       setRegistered(true);
     } catch (registerError) {

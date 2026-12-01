@@ -12,8 +12,8 @@ export interface AuthResponse {
 }
 
 export interface RegistrationResponse {
-  user: UserPublic;
-  verification_required: boolean;
+  status: "verification_required";
+  email: string;
   verification_token: string | null;
 }
 

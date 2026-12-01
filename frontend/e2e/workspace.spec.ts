@@ -194,7 +194,7 @@ test("admin invitations provide controlled-beta onboarding", async ({
   expect(token.length).toBeGreaterThan(20);
 
   await page.getByRole("button", { name: "Sign out" }).first().click();
-  await page.goto(`/invite#token=${encodeURIComponent(token)}`);
+  await page.goto("/invite");
   await page.getByPlaceholder("Invitation token").fill(token);
   await page.locator('input[type="date"]').fill("2000-01-01");
   await page
