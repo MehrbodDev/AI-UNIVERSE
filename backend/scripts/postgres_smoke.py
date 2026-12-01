@@ -62,7 +62,7 @@ def main() -> None:
             headers={"X-CSRF-Token": login.json()["csrf_token"]},
         )
         assert message.status_code == 200, message.text
-        assert message.json()["succeeded"] == 1
+        assert message.json()["results"][0]["status"] == "success"
 
         detail = client.get(
             f"/api/v1/conversations/{conversation_id}"
