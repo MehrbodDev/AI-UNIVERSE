@@ -32,7 +32,7 @@ repository’s SHA-pinning requirement.
 
 The workflow is active.
 
-Latest successful run on HEAD `c254dde`:
+A verified successful run on HEAD `c254dde` (newer HEAD runs also pass; see Actions):
 
 - Push run: [46753705488](https://github.com/MehrbodDev/AI-UNIVERSE/actions/runs/46753705488) — **success**
 - PR run: [46753714430](https://github.com/MehrbodDev/AI-UNIVERSE/actions/runs/46753714430) — **success**
