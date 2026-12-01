@@ -189,13 +189,20 @@ jobs:
       - name: Verify health and frontend
         run: |
           for attempt in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8010/api/v1/system/health >/dev/null; then
+            if curl -fsS http://127.0.0.1:8010/api/v1/system/health >/dev/null \
+              && curl -fsS http://127.0.0.1:8010/api/v1/system/ready >/dev/null; then
               break
             fi
             sleep 2
           done
           curl -fsS http://127.0.0.1:8010/api/v1/system/health
           curl -fsS http://127.0.0.1:8010/api/v1/system/ready
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/ >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
           curl -fsS http://127.0.0.1:3000/ >/dev/null
       - name: Show Compose logs on failure
         if: always()
