@@ -36,7 +36,7 @@ class DisabledEmailSender:
 
 
 class ConsoleEmailSender:
-    configured = True
+    configured = False
 
     async def send(self, to: str, subject: str, text: str) -> None:
         # Never log message bodies: they contain verification/reset tokens.

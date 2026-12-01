@@ -172,8 +172,14 @@ async def create_invitation(
                     "/invite\n\nThe invitation expires in 72 hours."
                 ),
             )
-        except EmailDeliveryError:
-            pass
+        except EmailDeliveryError as error:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "Invitation was created, but email delivery failed. "
+                    "Retry or revoke and recreate the invitation."
+                ),
+            ) from error
 
     return InvitationCreatedResponse(
         **invitations.to_invitation_public(invitation).model_dump(),

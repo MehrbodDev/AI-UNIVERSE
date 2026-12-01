@@ -61,6 +61,28 @@ def _token_link(path: str, token: str) -> str:
     )
 
 
+async def _send_required_email(
+    sender: EmailSender,
+    *,
+    to: str,
+    subject: str,
+    text: str,
+) -> None:
+    if not sender.configured:
+        return
+
+    try:
+        await sender.send(to, subject, text)
+    except EmailDeliveryError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "The account was created, but the email could not be sent. "
+                "Request a new verification email or contact an administrator."
+            ),
+        ) from error
+
+
 async def _send_optional_email(
     sender: EmailSender,
     *,
@@ -75,7 +97,7 @@ async def _send_optional_email(
         await sender.send(to, subject, text)
     except EmailDeliveryError:
         logger.warning(
-            "Non-blocking email delivery failure",
+            "Generic email delivery failure",
             extra={"recipient_domain": to.rsplit("@", 1)[-1]},
         )
 
@@ -129,7 +151,7 @@ async def register(
         request,
     )
 
-    await _send_optional_email(
+    await _send_required_email(
         email_sender,
         to=user.email,
         subject="Verify your AI UNIVERSE email",

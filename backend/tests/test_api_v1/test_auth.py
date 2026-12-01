@@ -7,6 +7,7 @@ from app.auth.tokens import hash_token
 from app.config.settings import settings
 from app.db.models import AuthSession, EmailToken
 from app.db.session import SessionLocal
+from app.services.email import EmailDeliveryError
 
 
 def _register_payload(email: str, password: str = "StrongPass123") -> dict:
@@ -148,6 +149,25 @@ async def test_expired_verification_token_is_rejected(client):
     )
 
     assert response.status_code == 400
+
+
+def test_registration_reports_email_delivery_failure(client):
+    class FailingSender:
+        configured = True
+
+        async def send(self, to, subject, text):
+            raise EmailDeliveryError("internal smtp details")
+
+    client.app.state.email_sender = FailingSender()
+
+    response = client.post(
+        "/api/v1/auth/register",
+        json=_register_payload("smtp-failure@example.com"),
+    )
+
+    assert response.status_code == 503
+    assert "could not be sent" in response.json()["detail"]
+    assert "internal smtp details" not in response.text
 
 
 def test_register_login_and_me(client, account):
