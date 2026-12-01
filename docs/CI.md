@@ -1,55 +1,46 @@
 # CI Workflow
 
-The complete GitHub Actions workflow is prepared at
-[`docs/ci-workflow.yml`](./ci-workflow.yml). It includes backend checks,
-migration verification, frontend checks, and Playwright E2E tests, with triggers
-for pushes to `agent/complete-ai-universe`, pull requests targeting `main`, and
-manual dispatch.
+The executable workflow is `.github/workflows/ci.yml`. `docs/ci-workflow.yml`
+is kept as a documented template.
 
-## Why it is not active
+It runs on:
 
-The access token available during implementation does not have the GitHub
-`workflow` scope. GitHub rejected the push that created
-`.github/workflows/ci.yml`:
+- pushes to `agent/complete-ai-universe`;
+- pull requests targeting `main`;
+- manual `workflow_dispatch`.
 
-```text
-refusing to allow a Personal Access Token to create or update workflow
-`.github/workflows/ci.yml` without `workflow` scope
-```
+Jobs:
 
-No bypass was attempted. CI must not be claimed as active until a real workflow
-run exists.
+- **Backend**: install dependencies, `pip check`, full pytest, and Alembic
+  upgrade → downgrade → re-upgrade on a fresh SQLite database.
+- **Frontend**: `npm ci`, typecheck, ESLint, and production build.
+- **End-to-end**: install Playwright Chromium, start the backend with a test
+  database and the frontend, then run all browser journeys.
 
-## Activation
+Permissions are limited to `contents: read`; concurrency cancels superseded runs.
+GitHub-owned actions are pinned to reviewed immutable commit SHAs to satisfy the
+repository’s SHA-pinning requirement.
 
-A maintainer with the `workflow` scope should push the local audit tip
-(which already includes the workflow commit), or recreate the file from
-`docs/ci-workflow.yml`:
+## Actual run status
 
-```bash
-git push origin agent/complete-ai-universe
-# or, on a checkout without the workflow commit:
-mkdir -p .github/workflows
-cp docs/ci-workflow.yml .github/workflows/ci.yml
-git add .github/workflows/ci.yml
-git commit -m "chore(ci): activate GitHub Actions workflow"
-git push origin agent/complete-ai-universe
-```
+Workflow activation succeeded after the `workflow` scope was granted.
 
-Alternatively, GitHub’s web UI can add the same file.
+**Run:** [46727825482](https://github.com/MehrbodDev/AI-UNIVERSE/actions/runs/46727825482)
 
-The workflow pins GitHub-owned actions to reviewed immutable commit SHAs
-(`checkout`, `setup-python`, `setup-node`) to satisfy the repository setting that
-requires SHA pinning.
+**Status:** completed **success**
 
-## Locally executed evidence
+| Job | Result |
+| --- | --- |
+| Backend tests | success |
+| Frontend checks | success |
+| Browser end-to-end | success |
 
-All workflow commands were executed locally:
+The run executed on commit `0b3dc1a`.
+
+## Local evidence
 
 - 544 backend tests passed, 1 upstream deprecation warning.
-- `pip check` equivalent passed (`uv pip check`).
-- Frontend typecheck, lint, and production build passed.
+- `uv pip check`: 70 packages compatible.
+- Frontend typecheck, lint, production build passed.
 - 6 Playwright Chromium tests passed.
 - Alembic upgrade, downgrade, and re-upgrade passed on SQLite.
-- Local commit `96bb562` adds `.github/workflows/ci.yml`; it is not on the
-  remote branch because the available token only has `repo` scope.

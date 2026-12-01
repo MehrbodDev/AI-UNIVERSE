@@ -25,7 +25,7 @@ source/config evidence only.
 | F-01 | High | Fixed in branch | Legacy `/api/chat` and `/api/chat/multi` were unauthenticated and bypassed quotas |
 | F-02 | High | Open / validation blocker | SMTP transport exists, but no real mail server delivery has been validated |
 | F-03 | High | Open / release blocker | Adult eligibility is self-declared, not independently verified |
-| F-04 | High | Open / release blocker | CI workflow cannot be pushed; no actual Actions run |
+| F-04 | High | Fixed / verified | CI workflow was blocked; now active and the first run succeeded |
 | F-05 | Medium | Fixed in branch | Expired/cancelled spend reservations could be released without accounting |
 | F-06 | Medium | Open | Spend limit is not a hard cap if actual cost exceeds configured reserve |
 | F-07 | Medium | Open | Login throttle check/record is not one atomic operation |
@@ -95,25 +95,21 @@ government-grade age assurance or provider-specific age requirements.
 registration disabled. Document the limitation in terms/privacy and provider
 reviews.
 
-### F-04 — CI workflow is not on GitHub (High, open process blocker)
+### F-04 — CI workflow activation (High, fixed)
 
-**Location:** local `.github/workflows/ci.yml` in commit `96bb562`;
-`docs/ci-workflow.yml`; remote branch at `800cb42`.
+**Location:** `.github/workflows/ci.yml`.
 
-**Evidence:** Push rejected:
+**Evidence:** The initial push was rejected because the token lacked `workflow`
+scope. After the maintainer granted it, the workflow was pushed. The first run
+started but failed at startup because the repository requires immutable SHA
+pinning; actions were then pinned to commit SHAs.
 
-```text
-refusing to allow a Personal Access Token to create or update workflow
-`.github/workflows/ci.yml` without `workflow` scope
-```
+**Result:** GitHub Actions run
+[46727825482](https://github.com/MehrbodDev/AI-UNIVERSE/actions/runs/46727825482)
+completed successfully with Backend, Frontend, and Browser E2E jobs.
 
-The token scopes reported `repo` only.
-
-**Impact:** No workflow run exists; CI status cannot be verified; the branch is
-not a complete release artifact.
-
-**Remediation:** A maintainer must grant `workflow` scope or add the file
-through GitHub's UI, then push and run it.
+**Remaining note:** A run is green for the current commit only; future commits
+must re-run CI.
 
 ### F-05 — Expired/cancelled reservations were not charged (Medium, fixed)
 

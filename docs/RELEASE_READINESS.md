@@ -27,6 +27,7 @@ validation is incomplete. Internal developer testing is appropriate.
 - Docker/Compose: syntax validated; **not launched** (no Docker/Podman runtime)
 - Redis: implemented and unit-tested with `fakeredis`; **real Redis not run**
 - PostgreSQL: configured but **not run**
+- GitHub Actions run 46727825482: **success** (Backend, Frontend, Browser E2E)
 
 ## Release blockers
 
@@ -34,8 +35,7 @@ validation is incomplete. Internal developer testing is appropriate.
 | --- | --- | --- | --- |
 | SMTP delivery unvalidated | High | SMTP code + fake-server tests only; no real mail server | Validate real delivery, bounces, SPF/DKIM/DMARC |
 | Age assurance is self-declared | High | Date + attestation only | Approved assurance service or keep registration closed |
-| CI workflow not on GitHub | High | PAT lacks `workflow` scope; remote branch lacks `.github/workflows/ci.yml` | Grant scope, push local commits, run workflow |
-| No PR / no CI run | High | No Actions run exists; no PR created | After CI, open unmerged PR |
+| Draft PR pending | High | CI is green; PR not yet created | Create unmerged draft PR |
 | PostgreSQL untested | Medium | SQLite only in tests | Staging run with Postgres and migrations |
 | Real Redis untested | Medium | `fakeredis` only | Staging Redis validation and failover test |
 | Docker images unbuilt | Medium | No runtime available | Build/run Compose, verify health/migrations |
@@ -54,8 +54,8 @@ validation is incomplete. Internal developer testing is appropriate.
 | Real Redis/PostgreSQL/Docker validated | NOT DONE |
 | SMTP delivery validated to real mailboxes | BLOCKED |
 | Independently verified adult eligibility | BLOCKED |
-| CI workflow active with successful run | BLOCKED |
-| PR created and reviewed | NOT DONE |
+| CI workflow active with successful run | PASS (run 46727825482) |
+| PR created and reviewed | PENDING |
 | Production secrets/TLS/edge controls configured | NOT DONE |
 | Legal/privacy/provider reviews complete | NOT DONE |
 
@@ -71,10 +71,9 @@ The application is suitable for internal developer testing only.
 ## Security audit
 
 See `docs/SECURITY_AUDIT.md`. Highest open items are unvalidated real SMTP
-delivery, self-declared age assurance, unpushed CI workflow, non-atomic login
-quota throttling, and the non-absolute spend cap. High finding F-01
-(unauthenticated legacy chat endpoints) was fixed in this branch and disabled by
-production validation.
+delivery, self-declared age assurance, non-atomic login quota throttling, and the
+non-absolute spend cap. High finding F-01 (unauthenticated legacy chat
+endpoints) was fixed in this branch and disabled by production validation.
 
 ## Exact path to move forward
 
@@ -82,17 +81,12 @@ production validation.
    delivery end to end, including bounces.
 2. Implement or contract approved age assurance; until then keep public
    registration disabled.
-3. Grant the GitHub token `workflow` scope; push local `96bb562`; run CI:
-   ```bash
-   git push origin agent/complete-ai-universe
-   gh workflow run ci.yml --ref agent/complete-ai-universe
-   ```
-4. Deploy staging with PostgreSQL, real Redis, TLS, secrets manager, and Docker
+3. Deploy staging with PostgreSQL, real Redis, TLS, secrets manager, and Docker
    images; verify health checks, migrations, quotas, spend reservations, and
    backups.
-5. Fix login/quota atomicity and add provider-side budget caps.
-6. Create the unmerged PR into `main` only after CI is green.
-7. Complete legal, privacy, age, and provider-policy reviews.
+4. Fix login/quota atomicity and add provider-side budget caps.
+5. Create the unmerged PR into `main` only after CI is green.
+6. Complete legal, privacy, age, and provider-policy reviews.
 
 ## Final statement
 
