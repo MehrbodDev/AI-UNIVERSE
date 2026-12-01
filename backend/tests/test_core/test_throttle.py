@@ -1,5 +1,11 @@
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+
 import pytest
 from fakeredis.aioredis import FakeRedis
+from fastapi import HTTPException
 
 from app.config.settings import settings
 from app.core.throttle import (
@@ -7,6 +13,88 @@ from app.core.throttle import (
     RedisThrottle,
     create_throttle,
 )
+from app.services.usage import ensure_quota
+
+
+@pytest.mark.asyncio
+async def test_memory_consume_amount_is_atomic():
+    throttle = MemoryThrottle(settings)
+
+    results = await asyncio.gather(
+        *[
+            throttle.consume_amount(
+                "quota:user",
+                limit=3,
+                window_seconds=60,
+                amount=1,
+            )
+            for _ in range(10)
+        ]
+    )
+
+    assert sum(results) == 3
+
+
+@pytest.mark.asyncio
+async def test_redis_consume_amount_is_atomic():
+    client = FakeRedis(decode_responses=True)
+    throttle = RedisThrottle(client, settings)
+
+    results = await asyncio.gather(
+        *[
+            throttle.consume_amount(
+                "quota:user",
+                limit=3,
+                window_seconds=60,
+                amount=1,
+            )
+            for _ in range(10)
+        ]
+    )
+
+    assert sum(results) == 3
+    await throttle.aclose()
+
+
+@pytest.mark.asyncio
+async def test_quota_uses_atomic_throttle(monkeypatch):
+    throttle = MemoryThrottle(settings)
+    user = SimpleNamespace(id="quota-user")
+
+    monkeypatch.setattr(settings, "rate_limit_per_minute", 2)
+    monkeypatch.setattr(settings, "daily_request_quota", 100)
+
+    await ensure_quota(
+        None,  # type: ignore[arg-type]
+        user,  # type: ignore[arg-type]
+        requested=2,
+        throttle=throttle,
+    )
+
+    with pytest.raises(HTTPException) as error:
+        await ensure_quota(
+            None,  # type: ignore[arg-type]
+            user,  # type: ignore[arg-type]
+            requested=1,
+            throttle=throttle,
+        )
+
+    assert error.value.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_memory_begin_login_is_atomic():
+    throttle = MemoryThrottle(settings)
+
+    results = await asyncio.gather(
+        *[throttle.begin_login("ip:user") for _ in range(25)]
+    )
+
+    assert sum(results) == settings.login_max_failures
+    assert await throttle.begin_login("ip:user") is False
+
+    await throttle.clear_login("ip:user")
+    assert await throttle.begin_login("ip:user") is True
 
 
 @pytest.mark.asyncio
@@ -23,6 +111,23 @@ async def test_memory_throttle_limits_login_failures():
 
     await throttle.clear_login("ip:user")
     await throttle.check_login("ip:user")
+
+
+@pytest.mark.asyncio
+async def test_redis_begin_login_is_atomic():
+    client = FakeRedis(decode_responses=True)
+    throttle = RedisThrottle(client, settings)
+
+    results = await asyncio.gather(
+        *[throttle.begin_login("ip:user") for _ in range(25)]
+    )
+
+    assert sum(results) == settings.login_max_failures
+    assert await throttle.begin_login("ip:user") is False
+
+    await throttle.clear_login("ip:user")
+    assert await throttle.begin_login("ip:user") is True
+    await throttle.aclose()
 
 
 @pytest.mark.asyncio

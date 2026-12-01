@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -55,7 +56,11 @@ async def get_current_auth(
     if user is None or not user.is_active:
         raise _unauthorized()
 
-    session.last_seen_at = utcnow()
+    now = utcnow()
+
+    if now - as_utc(session.last_seen_at) > timedelta(minutes=5):
+        session.last_seen_at = now
+        await db.commit()
 
     return AuthContext(user=user, session=session)
 

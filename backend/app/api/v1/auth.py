@@ -77,8 +77,8 @@ async def _send_required_email(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=(
-                "The account was created, but the email could not be sent. "
-                "Request a new verification email or contact an administrator."
+                "Email could not be sent. Try again later or contact "
+                "an administrator."
             ),
         ) from error
 
@@ -145,11 +145,41 @@ async def register(
 ):
     enforce_trusted_origin(request)
 
-    user, verification_token = await accounts.register_user(
-        db,
-        payload,
-        request,
-    )
+    email = str(payload.email).strip().lower()
+    existing = await accounts.find_user_by_email(db, email)
+
+    if existing is not None:
+        await _send_required_email(
+            email_sender,
+            to=email,
+            subject="AI UNIVERSE account notice",
+            text=(
+                "An account already exists for this address. "
+                "Use the sign-in or password recovery page."
+            ),
+        )
+        return RegistrationResponse(email=email)
+
+    try:
+        user, verification_token = await accounts.register_user(
+            db,
+            payload,
+            request,
+        )
+    except HTTPException as error:
+        if error.status_code != status.HTTP_409_CONFLICT:
+            raise
+
+        await _send_required_email(
+            email_sender,
+            to=email,
+            subject="AI UNIVERSE account notice",
+            text=(
+                "An account already exists for this address. "
+                "Use the sign-in or password recovery page."
+            ),
+        )
+        return RegistrationResponse(email=email)
 
     await _send_required_email(
         email_sender,
@@ -164,8 +194,7 @@ async def register(
     )
 
     return RegistrationResponse(
-        user=accounts.serialize_user(user),
-        verification_required=True,
+        email=user.email,
         verification_token=(
             verification_token
             if settings.expose_dev_tokens
@@ -186,7 +215,27 @@ async def login(
 
     client_ip = request.client.host if request.client else "unknown"
     throttle_key = f"{client_ip}:{str(payload.email).strip().lower()}"
-    await throttle.check_login(throttle_key)
+
+    if not await throttle.begin_login(throttle_key):
+        accounts.audit(
+            db,
+            None,
+            "auth.login_throttled",
+            request,
+            {
+                "email_domain": (
+                    str(payload.email).rsplit("@", 1)[-1]
+                )
+            },
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed sign-in attempts. Try again later.",
+            headers={
+                "Retry-After": str(settings.login_window_seconds)
+            },
+        )
 
     try:
         user = await accounts.authenticate_user(
@@ -195,16 +244,36 @@ async def login(
             payload.password,
         )
     except HTTPException:
-        await throttle.record_login_failure(throttle_key)
+        accounts.audit(
+            db,
+            None,
+            "auth.login_failed",
+            request,
+            {
+                "email_domain": (
+                    str(payload.email).rsplit("@", 1)[-1]
+                )
+            },
+        )
+        await db.commit()
         raise
 
     await throttle.clear_login(throttle_key)
 
     if user.email_verified_at is None:
+        accounts.audit(
+            db,
+            user.id,
+            "auth.login_blocked_unverified",
+            request,
+        )
+        await db.commit()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Email verification required.",
         )
+
+    accounts.audit(db, user.id, "auth.login_succeeded", request)
 
     return await _auth_response(db, user, request, response)
 

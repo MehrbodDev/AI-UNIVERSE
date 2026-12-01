@@ -12,6 +12,8 @@ def production_settings(**overrides) -> AppSettings:
         "expose_dev_tokens": False,
         "allow_public_registration": False,
         "enable_legacy_api": False,
+        "session_cookie_name": "__Host-aiu_session",
+        "csrf_cookie_name": "__Host-aiu_csrf",
         "email_backend": "smtp",
         "smtp_host": "smtp.example.com",
         "redis_url": "redis://redis:6379/0",
@@ -38,6 +40,7 @@ def test_development_configuration_is_not_restricted():
     ("field", "value", "message"),
     [
         ("session_cookie_secure", False, "SESSION_COOKIE_SECURE"),
+        ("session_cookie_name", "aiu_session", "__Host-"),
         ("auto_create_schema", True, "AUTO_CREATE_SCHEMA"),
         ("expose_dev_tokens", True, "EXPOSE_DEV_TOKENS"),
         (

@@ -30,7 +30,8 @@ def test_registration_does_not_create_an_authenticated_session(client):
 
     assert response.status_code == 201
     payload = response.json()
-    assert payload["verification_required"] is True
+    assert payload["status"] == "verification_required"
+    assert payload["email"] == email
     assert payload["verification_token"]
 
     assert client.get("/api/v1/auth/me").status_code == 401
@@ -269,7 +270,7 @@ def test_register_validation_does_not_echo_password(client):
     assert "input" not in response.json()["detail"][0]
 
 
-def test_register_rejects_duplicate_email(client, account):
+def test_register_duplicate_email_is_generic(client, account):
     response = client.post(
         "/api/v1/auth/register",
         json={
@@ -281,7 +282,41 @@ def test_register_rejects_duplicate_email(client, account):
         },
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["status"] == "verification_required"
+    assert payload["email"] == account.email
+    assert payload["verification_token"] is None
+
+
+def test_registration_does_not_distinguish_new_or_existing_in_production(
+    client,
+    account,
+    monkeypatch,
+):
+    monkeypatch.setattr(settings, "expose_dev_tokens", False)
+
+    existing = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": account.email,
+            "password": "StrongPass123",
+            "date_of_birth": "2000-01-01",
+            "accept_terms": True,
+            "age_attestation": True,
+        },
+    )
+    new = client.post(
+        "/api/v1/auth/register",
+        json=_register_payload("brand-new-enum@example.com"),
+    )
+
+    assert existing.status_code == new.status_code == 201
+    assert existing.json()["status"] == new.json()["status"]
+    assert existing.json()["verification_token"] is None
+    assert new.json()["verification_token"] is None
+    assert "user" not in existing.json()
+    assert "user" not in new.json()
 
 
 def test_registration_can_be_disabled(client, monkeypatch):
@@ -548,6 +583,31 @@ def test_session_cookie_has_security_flags(client, account):
     assert "HttpOnly" in session_cookie
     assert "SameSite=lax" in session_cookie
     assert "Path=/" in session_cookie
+
+
+@pytest.mark.asyncio
+async def test_session_activity_is_persisted(client, account):
+    token = client.cookies.get(settings.session_cookie_name)
+    assert token
+
+    async with SessionLocal() as db:
+        result = await db.execute(
+            select(AuthSession).where(
+                AuthSession.token_hash == hash_token(token)
+            )
+        )
+        session = result.scalar_one()
+        stale = session.created_at - timedelta(hours=1)
+        session.last_seen_at = stale
+        await db.commit()
+        session_id = session.id
+
+    assert client.get("/api/v1/auth/me").status_code == 200
+
+    async with SessionLocal() as db:
+        refreshed = await db.get(AuthSession, session_id)
+        assert refreshed is not None
+        assert refreshed.last_seen_at > stale
 
 
 @pytest.mark.asyncio

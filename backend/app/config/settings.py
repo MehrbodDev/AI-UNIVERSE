@@ -387,7 +387,11 @@ def load_app_settings() -> AppSettings:
         ),
         session_cookie_name=os.getenv(
             "SESSION_COOKIE_NAME",
-            "aiu_session",
+            (
+                "__Host-aiu_session"
+                if environment == "production"
+                else "aiu_session"
+            ),
         ),
         session_ttl_hours=os.getenv("SESSION_TTL_HOURS", "168"),
         session_cookie_secure=parse_env_bool(
@@ -396,7 +400,11 @@ def load_app_settings() -> AppSettings:
         ),
         csrf_cookie_name=os.getenv(
             "CSRF_COOKIE_NAME",
-            "aiu_csrf",
+            (
+                "__Host-aiu_csrf"
+                if environment == "production"
+                else "aiu_csrf"
+            ),
         ),
         redis_url=os.getenv("REDIS_URL") or None,
         login_max_failures=os.getenv("LOGIN_MAX_FAILURES", "10"),

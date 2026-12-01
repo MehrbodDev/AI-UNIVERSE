@@ -9,6 +9,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.throttle import Throttle
 from app.db.base import utcnow
 from app.db.models import Agent, Conversation, Message, User
 from app.providers.registry import registry
@@ -171,6 +172,8 @@ async def run_agent(
     user: User,
     agent_id: str,
     task: str,
+    *,
+    throttle: Throttle | None = None,
 ) -> AgentRunResponse:
     agent = await get_agent(db, user, agent_id)
 
@@ -182,7 +185,12 @@ async def run_agent(
 
     _require_registered_provider(agent.provider_id)
 
-    await ensure_quota(db, user, requested=1)
+    await ensure_quota(
+        db,
+        user,
+        requested=1,
+        throttle=throttle,
+    )
 
     reservation = await reserve_spend(
         db,

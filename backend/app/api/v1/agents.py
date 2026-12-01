@@ -10,6 +10,7 @@ from app.auth.dependencies import (
     get_current_auth,
     require_csrf,
 )
+from app.core.throttle import Throttle, get_throttle
 from app.db.session import get_db
 from app.schemas.agent import (
     AgentCreate,
@@ -90,6 +91,7 @@ async def run_agent(
     agent_id: str,
     payload: AgentRunRequest,
     auth: AuthContext = Depends(require_csrf),
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
     return await agents.run_agent(
@@ -97,4 +99,5 @@ async def run_agent(
         auth.user,
         agent_id,
         payload.task,
+        throttle=throttle,
     )

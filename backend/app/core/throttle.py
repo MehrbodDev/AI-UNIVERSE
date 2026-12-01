@@ -18,6 +18,8 @@ from app.config.settings import AppSettings, settings
 
 
 class Throttle(Protocol):
+    async def begin_login(self, key: str) -> bool: ...
+
     async def check_login(self, key: str) -> None: ...
 
     async def record_login_failure(self, key: str) -> int: ...
@@ -30,6 +32,15 @@ class Throttle(Protocol):
         *,
         limit: int,
         window_seconds: int,
+    ) -> bool: ...
+
+    async def consume_amount(
+        self,
+        key: str,
+        *,
+        limit: int,
+        window_seconds: int,
+        amount: int,
     ) -> bool: ...
 
     async def aclose(self) -> None: ...
@@ -70,6 +81,22 @@ class MemoryThrottle:
                 "Too many failed sign-in attempts. Try again later.",
             )
 
+    async def begin_login(self, key: str) -> bool:
+        async with self._lock:
+            now = time.monotonic()
+            reset_at, count = self._buckets.get(key, (now, 0))
+
+            if now >= reset_at:
+                reset_at, count = (
+                    now + self.config.login_window_seconds,
+                    0,
+                )
+
+            count += 1
+            self._buckets[key] = (reset_at, count)
+
+            return count <= self.config.login_max_failures
+
     async def record_login_failure(self, key: str) -> int:
         async with self._lock:
             reset_at, count = await self._snapshot(key)
@@ -93,6 +120,24 @@ class MemoryThrottle:
         limit: int,
         window_seconds: int,
     ) -> bool:
+        return await self.consume_amount(
+            key,
+            limit=limit,
+            window_seconds=window_seconds,
+            amount=1,
+        )
+
+    async def consume_amount(
+        self,
+        key: str,
+        *,
+        limit: int,
+        window_seconds: int,
+        amount: int,
+    ) -> bool:
+        if amount <= 0:
+            return False
+
         async with self._lock:
             now = time.monotonic()
             reset_at, count = self._buckets.get(key, (now, 0))
@@ -100,10 +145,10 @@ class MemoryThrottle:
             if now >= reset_at:
                 reset_at, count = now + window_seconds, 0
 
-            if count >= limit:
+            if count + amount > limit:
                 return False
 
-            self._buckets[key] = (reset_at, count + 1)
+            self._buckets[key] = (reset_at, count + amount)
             return True
 
     async def aclose(self) -> None:
@@ -121,10 +166,20 @@ class RedisThrottle:
     return current
     """
 
+    _amount_script = """
+    local amount = tonumber(ARGV[2])
+    local current = redis.call('INCRBY', KEYS[1], amount)
+    if current == amount then
+      redis.call('EXPIRE', KEYS[1], ARGV[1])
+    end
+    return current
+    """
+
     def __init__(self, client: Redis, config: AppSettings) -> None:
         self.client = client
         self.config = config
         self._consume = client.register_script(self._consume_script)
+        self._consume_amount = client.register_script(self._amount_script)
 
     @staticmethod
     def _key(key: str) -> str:
@@ -140,6 +195,16 @@ class RedisThrottle:
                 max(1, ttl),
                 "Too many failed sign-in attempts. Try again later.",
             )
+
+    async def begin_login(self, key: str) -> bool:
+        current = int(
+            await self._consume_amount(
+                keys=[self._key(f"login:{key}")],
+                args=[self.config.login_window_seconds, 1],
+            )
+        )
+
+        return current <= self.config.login_max_failures
 
     async def record_login_failure(self, key: str) -> int:
         redis_key = self._key(f"login:{key}")
@@ -163,10 +228,28 @@ class RedisThrottle:
         limit: int,
         window_seconds: int,
     ) -> bool:
+        return await self.consume_amount(
+            key,
+            limit=limit,
+            window_seconds=window_seconds,
+            amount=1,
+        )
+
+    async def consume_amount(
+        self,
+        key: str,
+        *,
+        limit: int,
+        window_seconds: int,
+        amount: int,
+    ) -> bool:
+        if amount <= 0:
+            return False
+
         current = int(
-            await self._consume(
+            await self._consume_amount(
                 keys=[self._key(f"request:{key}")],
-                args=[window_seconds],
+                args=[window_seconds, amount],
             )
         )
 

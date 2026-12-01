@@ -22,6 +22,16 @@ def validate_production_settings(
     if not current.session_cookie_secure:
         problems.append("SESSION_COOKIE_SECURE must be true")
 
+    for cookie_name in (
+        current.session_cookie_name,
+        current.csrf_cookie_name,
+    ):
+        if not cookie_name.startswith("__Host-"):
+            problems.append(
+                "Production session and CSRF cookies must use the __Host- prefix"
+            )
+            break
+
     if current.auto_create_schema:
         problems.append(
             "AUTO_CREATE_SCHEMA must be false; use Alembic migrations"

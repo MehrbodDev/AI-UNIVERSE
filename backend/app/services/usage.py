@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.settings import settings
+from app.core.throttle import Throttle
 from app.db.base import utcnow
 from app.db.models import (
     UsageBudget,
@@ -49,10 +50,53 @@ async def ensure_quota(
     db: AsyncSession,
     user: User,
     requested: int = 1,
+    *,
+    throttle: Throttle | None = None,
 ) -> None:
     """Reject a request before any provider call is made."""
 
     now = utcnow()
+
+    if throttle is not None:
+        if settings.rate_limit_per_minute > 0:
+            allowed = await throttle.consume_amount(
+                f"quota-minute:{user.id}",
+                limit=settings.rate_limit_per_minute,
+                window_seconds=60,
+                amount=requested,
+            )
+
+            if not allowed:
+                raise _rate_limited(
+                    "Request rate limit exceeded. Please wait and try again.",
+                    retry_after=60,
+                )
+
+        if settings.daily_request_quota > 0:
+            day_start = now.replace(
+                hour=0,
+                minute=0,
+                second=0,
+                microsecond=0,
+            )
+            seconds_until_reset = int(
+                (day_start + timedelta(days=1) - now).total_seconds()
+            )
+            allowed = await throttle.consume_amount(
+                f"quota-day:{user.id}:{now.date().isoformat()}",
+                limit=settings.daily_request_quota,
+                window_seconds=max(1, seconds_until_reset),
+                amount=requested,
+            )
+
+            if not allowed:
+                raise _rate_limited(
+                    "Daily request quota reached.",
+                    retry_after=max(1, seconds_until_reset),
+                )
+
+        return
+
     minute_ago = now - timedelta(minutes=1)
     day_start = now.replace(
         hour=0,

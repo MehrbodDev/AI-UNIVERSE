@@ -95,8 +95,8 @@ class AuthResponse(BaseModel):
 
 
 class RegistrationResponse(BaseModel):
-    user: UserPublic
-    verification_required: bool = True
+    status: Literal["verification_required"] = "verification_required"
+    email: EmailStr
     verification_token: str | None = None
 
 

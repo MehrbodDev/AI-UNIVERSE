@@ -11,6 +11,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.throttle import Throttle
 from app.db.base import utcnow
 from app.db.models import (
     Conversation,
@@ -362,6 +363,8 @@ async def send_message(
     user: User,
     conversation_id: str,
     payload: SendMessageRequest,
+    *,
+    throttle: Throttle | None = None,
 ) -> SendMessageResponse:
     conversation = await get_conversation(db, user, conversation_id)
 
@@ -380,6 +383,7 @@ async def send_message(
         db,
         user,
         requested=len(payload.provider_ids),
+        throttle=throttle,
     )
 
     reservation = await reserve_spend(
@@ -469,6 +473,8 @@ async def retry_message(
     conversation_id: str,
     message_id: str,
     payload: RetryMessageRequest,
+    *,
+    throttle: Throttle | None = None,
 ) -> list[ProviderResult]:
     conversation = await get_conversation(db, user, conversation_id)
 
@@ -497,7 +503,12 @@ async def retry_message(
             detail="No providers were selected for this conversation.",
         )
 
-    await ensure_quota(db, user, requested=len(provider_ids))
+    await ensure_quota(
+        db,
+        user,
+        requested=len(provider_ids),
+        throttle=throttle,
+    )
 
     reservation = await reserve_spend(
         db,

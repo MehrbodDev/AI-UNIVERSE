@@ -17,6 +17,7 @@ from app.auth.dependencies import (
     get_current_auth,
     require_csrf,
 )
+from app.core.throttle import Throttle, get_throttle
 from app.db.session import get_db
 from app.schemas.knowledge import (
     DocumentListResponse,
@@ -78,6 +79,12 @@ async def delete_document(
 async def ask_documents(
     payload: KnowledgeAskRequest,
     auth: AuthContext = Depends(require_csrf),
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
-    return await knowledge.ask_documents(db, auth.user, payload)
+    return await knowledge.ask_documents(
+        db,
+        auth.user,
+        payload,
+        throttle=throttle,
+    )

@@ -10,6 +10,7 @@ from app.auth.dependencies import (
     get_current_auth,
     require_csrf,
 )
+from app.core.throttle import Throttle, get_throttle
 from app.db.session import get_db
 from app.schemas.conversation import (
     ConversationCreate,
@@ -118,6 +119,7 @@ async def send_message(
     conversation_id: str,
     payload: SendMessageRequest,
     auth: AuthContext = Depends(require_csrf),
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
     return await conversations.send_message(
@@ -125,6 +127,7 @@ async def send_message(
         auth.user,
         conversation_id,
         payload,
+        throttle=throttle,
     )
 
 
@@ -137,6 +140,7 @@ async def retry_message(
     message_id: str,
     payload: RetryMessageRequest,
     auth: AuthContext = Depends(require_csrf),
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
     results = await conversations.retry_message(
@@ -145,6 +149,7 @@ async def retry_message(
         conversation_id,
         message_id,
         payload,
+        throttle=throttle,
     )
 
     return RetryMessageResponse(results=results)

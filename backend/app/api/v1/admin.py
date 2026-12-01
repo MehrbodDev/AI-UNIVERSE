@@ -23,7 +23,7 @@ from app.schemas.auth import (
     InvitationCreatedResponse,
     InvitationListResponse,
 )
-from app.services import invitations
+from app.services import accounts, invitations
 from app.services.email import (
     EmailDeliveryError,
     EmailSender,
@@ -77,6 +77,7 @@ async def list_users(
 async def update_user(
     user_id: str,
     payload: AdminUserUpdate,
+    request: Request,
     auth: AuthContext = Depends(require_csrf),
     db: AsyncSession = Depends(get_db),
 ):
@@ -109,6 +110,16 @@ async def update_user(
         if value is not None:
             setattr(user, field, value)
 
+    accounts.audit(
+        db,
+        auth.user.id,
+        "admin.user_updated",
+        request,
+        {
+            "target_user_id": user.id,
+            "changes": changes,
+        },
+    )
     await db.commit()
     await db.refresh(user)
 

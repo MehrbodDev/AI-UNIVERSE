@@ -9,6 +9,7 @@ from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.throttle import Throttle
 from app.db.models import KnowledgeDocument, User
 from app.schemas.knowledge import (
     Citation,
@@ -265,6 +266,8 @@ async def ask_documents(
     db: AsyncSession,
     user: User,
     payload: KnowledgeAskRequest,
+    *,
+    throttle: Throttle | None = None,
 ) -> KnowledgeAskResponse:
     if payload.document_ids:
         result = await db.execute(
@@ -308,7 +311,12 @@ async def ask_documents(
         context="\n\n".join(context_parts),
     )
 
-    await ensure_quota(db, user, requested=1)
+    await ensure_quota(
+        db,
+        user,
+        requested=1,
+        throttle=throttle,
+    )
     reservation = await reserve_spend(
         db,
         user,
