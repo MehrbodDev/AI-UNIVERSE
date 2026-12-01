@@ -38,6 +38,10 @@ git push origin agent/complete-ai-universe
 
 Alternatively, GitHub’s web UI can add the same file.
 
+The workflow pins GitHub-owned actions to reviewed immutable commit SHAs
+(`checkout`, `setup-python`, `setup-node`) to satisfy the repository setting that
+requires SHA pinning.
+
 ## Locally executed evidence
 
 All workflow commands were executed locally:
