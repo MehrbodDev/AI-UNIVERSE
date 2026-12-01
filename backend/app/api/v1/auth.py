@@ -22,6 +22,7 @@ from app.auth.sessions import (
     revoke_session,
     set_auth_cookies,
 )
+from app.auth.tokens import hash_token
 from app.config.settings import settings
 from app.core.throttle import Throttle, get_throttle
 from app.db.models import User
@@ -299,9 +300,31 @@ async def forgot_password(
 async def reset_password(
     payload: ResetPasswordRequest,
     request: Request,
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
     enforce_trusted_origin(request)
+
+    client_ip = request.client.host if request.client else "unknown"
+    token_fingerprint = hash_token(payload.token)[:16]
+
+    allowed_ip = await throttle.consume(
+        f"reset-complete-ip:{client_ip}",
+        limit=settings.throttle_ip_max_requests,
+        window_seconds=settings.throttle_window_seconds,
+    )
+    allowed_token = await throttle.consume(
+        f"reset-complete:{client_ip}:{token_fingerprint}",
+        limit=settings.password_reset_max_requests,
+        window_seconds=settings.throttle_window_seconds,
+    )
+
+    if not allowed_ip or not allowed_token:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many password reset attempts. Try again later.",
+            headers={"Retry-After": str(settings.throttle_window_seconds)},
+        )
 
     await accounts.reset_password(
         db,

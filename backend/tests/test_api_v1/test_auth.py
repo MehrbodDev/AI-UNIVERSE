@@ -401,6 +401,31 @@ def test_password_reset_requests_are_throttled(client):
     assert blocked.headers["retry-after"]
 
 
+def test_password_reset_completion_is_throttled(client):
+    token = "invalid-" + ("x" * 40)
+
+    for _ in range(settings.password_reset_max_requests):
+        response = client.post(
+            "/api/v1/auth/password/reset",
+            json={
+                "token": token,
+                "new_password": "NewStrongPass456",
+            },
+        )
+        assert response.status_code == 400
+
+    blocked = client.post(
+        "/api/v1/auth/password/reset",
+        json={
+            "token": token,
+            "new_password": "NewStrongPass456",
+        },
+    )
+
+    assert blocked.status_code == 429
+    assert blocked.headers["retry-after"]
+
+
 def test_email_resend_requests_are_throttled(client):
     email = "resend-throttle@example.com"
 
