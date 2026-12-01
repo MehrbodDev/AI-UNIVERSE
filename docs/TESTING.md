@@ -29,8 +29,17 @@ and orchestration tests plus new coverage for:
 - security headers, request IDs, body-size limits, quotas
 - transaction rollback, unique constraints, cascade deletion
 - migrations applied in CI
+- PostgreSQL migration + live API smoke in CI
+- real Redis atomic login/quota integration in CI
+- Docker image build and Compose startup in CI
 
 All provider tests use mocks; no paid API call is required.
+
+## PostgreSQL
+
+CI starts a PostgreSQL 16 service, applies all three migrations, downgrades to
+base, re-upgrades, then runs `backend/scripts/postgres_smoke.py` through the
+FastAPI TestClient. SQLite success alone is not treated as PostgreSQL proof.
 
 ## Frontend
 
@@ -67,6 +76,9 @@ E2E_BACKEND_PYTHON=python npm run test:e2e
 The Playwright config starts the backend with a temporary SQLite database,
 `EXPOSE_DEV_TOKENS=true` for the verification flow, and starts the Next.js
 development server automatically. Latest local result: **6 passed**.
+
+CI also builds both Docker images and starts the full Compose stack (backend,
+frontend, Redis), then verifies health, readiness, and frontend availability.
 
 Critical API journeys are also covered by `tests/test_api_v1/`, including a test
 that creates a conversation in one application lifespan and reads it after a

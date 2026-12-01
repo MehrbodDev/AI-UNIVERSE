@@ -22,19 +22,19 @@ source/config evidence only.
 
 | ID | Severity | Status | Finding |
 | --- | --- | --- | --- |
-| F-01 | High | Fixed in branch | Legacy `/api/chat` and `/api/chat/multi` were unauthenticated and bypassed quotas |
+| F-01 | High | Fixed and verified | Legacy `/api/chat` and `/api/chat/multi` were unauthenticated and bypassed quotas |
 | F-02 | High | Open / validation blocker | SMTP transport exists, but no real mail server delivery has been validated |
 | F-03 | High | Open / release blocker | Adult eligibility is self-declared, not independently verified |
 | F-04 | High | Fixed / verified | CI workflow was blocked; now active and the first run succeeded |
-| F-05 | Medium | Fixed in branch | Expired/cancelled spend reservations could be released without accounting |
+| F-05 | Medium | Fixed and verified | Expired/cancelled spend reservations could be released without accounting |
 | F-06 | Medium | Open | Spend limit is not a hard cap if actual cost exceeds configured reserve |
-| F-07 | Medium | Open | Login throttle check/record is not one atomic operation |
-| F-08 | Medium | Open | Per-minute/daily quotas count usage after settlement and are not atomic |
-| F-09 | Medium | Open | Real Redis/PostgreSQL/Docker runtime behavior is unverified |
-| F-10 | Low | Open | Registration duplicate-email response enables account enumeration |
-| F-11 | Low | Open | Audit logging is incomplete for login attempts and some admin actions |
-| F-12 | Low | Open | Session cookie lacks a `__Host-` prefix |
-| F-13 | Low | Open | `last_seen_at` updates on read requests are not committed |
+| F-07 | Medium | Fixed and verified | Login throttle check/record is not one atomic operation |
+| F-08 | Medium | Fixed and verified | Per-minute/daily quotas count usage after settlement and are not atomic |
+| F-09 | Medium | Verified in CI | Real Redis/PostgreSQL/Docker service-container jobs pass; production infra remains |
+| F-10 | Low | Fixed and verified | Generic registration response no longer distinguishes existing accounts |
+| F-11 | Low | Fixed and verified | Login, failure, throttle, unverified, and admin updates audited |
+| F-12 | Low | Fixed | Production uses `__Host-` cookies; development retains local names |
+| F-13 | Low | Fixed and verified | Activity persists with a five-minute write interval |
 | F-14 | Informational | Verified | No known dependency advisories; Bandit and Ruff found no issues |
 
 ## Detailed findings

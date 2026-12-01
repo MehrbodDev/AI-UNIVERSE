@@ -83,11 +83,14 @@ npm run start
 
 ## Docker Compose
 
-`docker-compose.yml` and Dockerfiles are provided for local evaluation. They
-were **not built in this environment because Docker is unavailable**. Validate
-them before production use. The compose file uses SQLite on a named volume, a
-Redis service for shared throttling, and runs migrations at container start;
-for production use PostgreSQL and a separate migration job.
+`docker-compose.yml` and Dockerfiles are validated in CI: both images build and
+the full Compose stack starts with backend, frontend, and Redis; health,
+readiness, and frontend availability are checked before teardown. The local
+environment used for this audit had no Docker/Podman runtime.
+
+The compose file uses SQLite on a named volume, a Redis service for shared
+throttling, and runs migrations at container start; for production use
+PostgreSQL and a separate migration job.
 
 ## Operational checklist
 

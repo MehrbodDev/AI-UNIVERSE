@@ -5,6 +5,8 @@
 - Argon2id password hashing through `argon2-cffi`.
 - Opaque session tokens: only SHA-256 hashes are stored.
 - HttpOnly session cookie; configurable `Secure` and `SameSite=Lax`.
+- Production uses `__Host-` session and CSRF cookie names with `Secure`,
+  `Path=/`, and no Domain; development keeps local names.
 - Readable CSRF cookie plus a per-session CSRF hash; all state-changing
   authenticated requests require `X-CSRF-Token`.
 - Session expiry, revocation, and “revoke other sessions”.
@@ -18,6 +20,11 @@
 - Redis-backed login, password-reset request/completion, and verification-resend
   throttling with IP and account/token keys. Production startup fails closed
   without `REDIS_URL`.
+- Atomic Redis counters for login attempts and per-minute/daily request quotas,
+  shared across workers.
+- Audit events for login success/failure/throttle/unverified, logout, password
+  reset/change, session revocation, account deletion, and admin invitation/user
+  changes; tokens and passwords are never written to audit metadata.
 - Adult eligibility enforced on the server during registration and bootstrap
   administrator creation, including future/invalid date rejection.
 - Fail-closed production checks for secure cookies, no dev tokens, no public

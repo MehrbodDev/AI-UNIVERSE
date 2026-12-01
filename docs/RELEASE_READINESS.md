@@ -17,17 +17,17 @@ validation is incomplete. Internal developer testing is appropriate.
 
 ## Evidence reviewed
 
-- Full backend suite: **544 passed**, 1 upstream Starlette deprecation warning
+- Full backend suite: **555 passed, 1 skipped**, 1 upstream Starlette deprecation warning
 - Frontend: `npm ci`, TypeScript, ESLint, production build passed
 - Browser E2E: **6 Playwright Chromium tests passed**
 - Alembic: upgrade → downgrade → re-upgrade passed on SQLite; final revision
   `e426be15dfcc`
 - Dependency audits: `pip-audit` no known vulnerabilities; `npm audit` 0
 - Bandit and Ruff: no findings
-- Docker/Compose: syntax validated; **not launched** (no Docker/Podman runtime)
-- Redis: implemented and unit-tested with `fakeredis`; **real Redis not run**
-- PostgreSQL: configured but **not run**
-- GitHub Actions: active with successful Backend, Frontend, and Browser E2E runs
+- Docker/Compose: **built and started successfully in CI**; local runtime unavailable
+- Redis: real Redis service-container integration passed in CI
+- PostgreSQL: migrations and live API smoke passed against PostgreSQL 16 in CI
+- GitHub Actions: Backend, Frontend, Browser E2E, PostgreSQL, Redis, and Docker jobs all passed
 
 ## Release blockers
 
@@ -35,11 +35,8 @@ validation is incomplete. Internal developer testing is appropriate.
 | --- | --- | --- | --- |
 | SMTP delivery unvalidated | High | SMTP code + fake-server tests only; no real mail server | Validate real delivery, bounces, SPF/DKIM/DMARC |
 | Age assurance is self-declared | High | Date + attestation only | Approved assurance service or keep registration closed |
-| PostgreSQL untested | Medium | SQLite only in tests | Staging run with Postgres and migrations |
-| Real Redis untested | Medium | `fakeredis` only | Staging Redis validation and failover test |
-| Docker images unbuilt | Medium | No runtime available | Build/run Compose, verify health/migrations |
 | Spend cap is not absolute | Medium | Reserve can be below actual provider cost | Provider token/budget caps; document non-guarantee |
-| Login/quota counter races | Medium | Check/record and count/settle are not atomic | Redis atomic counters or per-user serialization |
+| Production infrastructure unvalidated | Medium | CI service containers pass, but TLS/proxy/backups/monitoring not deployed | Staging/production infrastructure review |
 
 ## Release criteria
 
@@ -48,9 +45,9 @@ validation is incomplete. Internal developer testing is appropriate.
 | Backend tests pass | PASS (local) |
 | Frontend typecheck/lint/build pass | PASS (local) |
 | Browser E2E pass | PASS (local) |
-| Migrations upgrade/downgrade/re-upgrade | PASS (SQLite) |
-| Controlled invitation workflow | PASS (local) |
-| Real Redis/PostgreSQL/Docker validated | NOT DONE |
+| Migrations upgrade/downgrade/re-upgrade | PASS (SQLite + PostgreSQL) |
+| Controlled invitation workflow | PASS (local + browser) |
+| Real Redis/PostgreSQL/Docker validated | PASS (CI services/Compose) |
 | SMTP delivery validated to real mailboxes | BLOCKED |
 | Independently verified adult eligibility | BLOCKED |
 | CI workflow active with successful run | PASS (see Actions) |

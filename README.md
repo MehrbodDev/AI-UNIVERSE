@@ -248,12 +248,11 @@ registration until email delivery and approved age assurance are configured.
 
 Latest verified in this repository:
 
-- Backend: **544 tests passed** (`python -m pytest -q`), dependency check clean.
-- Migrations: all three migrations upgrade, downgrade, and re-upgrade on SQLite.
+- Backend: **555 tests passed, 1 skipped** (`python -m pytest -q`), dependency check clean.
+- Migrations: all three upgrade, downgrade, and re-upgrade on SQLite and PostgreSQL.
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
-- End-to-end: **6 Playwright Chromium tests passed** (registration,
-  verification, persistent chat, account deletion, knowledge/agents, admin
-  invitations, Arena).
+- End-to-end: **6 Playwright Chromium tests passed**.
+- CI: Backend, Frontend, Browser E2E, PostgreSQL, Redis, and Docker Compose jobs pass.
 - API persistence: covered across a fresh application lifespan.
 
 Exact commands are in `docs/TESTING.md`.
