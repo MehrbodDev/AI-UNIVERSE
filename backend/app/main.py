@@ -424,6 +424,12 @@ async def get_provider_lifecycle(provider_id: str):
 
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
+    if not settings.enable_legacy_api:
+        raise HTTPException(
+            status_code=404,
+            detail="Legacy API is disabled.",
+        )
+
     try:
         provider = registry.get(request.provider)
         reply = await provider.chat(request.message)
@@ -456,6 +462,12 @@ async def chat(request: ChatRequest):
 )
 async def multi_chat(request: MultiChatRequest):
     """Send one message to multiple providers concurrently."""
+
+    if not settings.enable_legacy_api:
+        raise HTTPException(
+            status_code=404,
+            detail="Legacy API is disabled.",
+        )
 
     tasks = [
         execute_provider_request(

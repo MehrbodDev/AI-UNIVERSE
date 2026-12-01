@@ -175,13 +175,15 @@ async def test_reservations_prevent_budget_oversubscription(monkeypatch):
 
             await release_spend(db, user, first)
 
-            replaced = await reserve_spend(
-                db,
-                user,
-                [provider.provider_name],
-            )
-            assert replaced is not None
-            await release_spend(db, user, replaced)
+            with pytest.raises(HTTPException) as released_error:
+                await reserve_spend(
+                    db,
+                    user,
+                    [provider.provider_name],
+                )
+
+            assert released_error.value.status_code == 503
+            assert "unknown" in released_error.value.detail.lower()
     finally:
         registry.unregister(provider.provider_name)
 

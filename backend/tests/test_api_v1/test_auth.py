@@ -627,3 +627,19 @@ def test_legacy_endpoints_remain_compatible(client):
 
     assert multi.status_code == 200
     assert multi.json()["total"] == 2
+
+
+def test_legacy_endpoints_can_be_disabled(client, monkeypatch):
+    monkeypatch.setattr(settings, "enable_legacy_api", False)
+
+    single = client.post(
+        "/api/chat",
+        json={"message": "Legacy hello", "provider": "mock"},
+    )
+    multi = client.post(
+        "/api/chat/multi",
+        json={"message": "Legacy hello", "providers": ["mock", "openai"]},
+    )
+
+    assert single.status_code == 404
+    assert multi.status_code == 404

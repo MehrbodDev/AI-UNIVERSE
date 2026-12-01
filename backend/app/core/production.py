@@ -36,6 +36,12 @@ def validate_production_settings(
             "and approved age assurance are configured"
         )
 
+    if current.enable_legacy_api:
+        problems.append(
+            "ENABLE_LEGACY_API must be false in production; unauthenticated "
+            "legacy chat endpoints bypass authentication and quotas"
+        )
+
     if not current.redis_url:
         problems.append(
             "REDIS_URL is required for shared throttling"

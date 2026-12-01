@@ -209,15 +209,20 @@ async def reserve_spend(
     await _lock_budget(db, budget)
     await db.refresh(budget)
 
-    await db.execute(
-        update(UsageReservation)
-        .where(
+    expired_result = await db.execute(
+        select(UsageReservation).where(
             UsageReservation.user_id == user.id,
             UsageReservation.status == "reserved",
             UsageReservation.expires_at < now,
         )
-        .values(status="released")
     )
+
+    for expired in expired_result.scalars().all():
+        # A crashed/cancelled request may already have incurred external cost.
+        # Conservatively charge the reservation and mark the month unaccounted.
+        budget.settled_usd += expired.amount_usd
+        budget.unknown_cost = True
+        expired.status = "expired"
 
     reserved = await db.scalar(
         select(func.coalesce(func.sum(UsageReservation.amount_usd), 0.0))
@@ -372,7 +377,12 @@ async def settle_spend(
         with_for_update=True,
     )
 
-    if stored is None or stored.status == "settled":
+    if stored is None:
+        return
+
+    if stored.status in {"settled", "expired", "released"}:
+        if stored.status != "settled":
+            stored.status = "settled"
         return
 
     costs = [_result_cost(result) for result in results]
@@ -398,11 +408,23 @@ async def release_spend(
     if reservation is None:
         return
 
+    now = utcnow()
+    period = _budget_period(now)
+    budget = await _get_budget(db, user, period)
     stored = await db.get(UsageReservation, reservation.reservation_id)
 
-    if stored is not None and stored.status == "reserved":
-        stored.status = "released"
-        await db.commit()
+    if stored is None or stored.status != "reserved":
+        return
+
+    if budget is not None:
+        await _lock_budget(db, budget)
+        await db.refresh(budget)
+        budget.settled_usd += reservation.amount_usd
+        budget.unknown_cost = True
+        budget.updated_at = now
+
+    stored.status = "expired"
+    await db.commit()
 
 
 async def usage_summary(

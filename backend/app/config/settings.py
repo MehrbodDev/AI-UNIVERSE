@@ -69,6 +69,7 @@ class AppSettings(BaseModel):
     )
 
     allow_public_registration: bool = False
+    enable_legacy_api: bool = False
     password_min_length: int = Field(default=12, ge=8, le=256)
     app_base_url: str = "http://localhost:3000"
 
@@ -315,6 +316,13 @@ def load_app_settings() -> AppSettings:
                 default_registration,
             ),
             "ALLOW_PUBLIC_REGISTRATION",
+        ),
+        enable_legacy_api=parse_env_bool(
+            os.getenv(
+                "ENABLE_LEGACY_API",
+                "true" if environment == "development" else "false",
+            ),
+            "ENABLE_LEGACY_API",
         ),
         password_min_length=os.getenv("PASSWORD_MIN_LENGTH", "12"),
         app_base_url=os.getenv(

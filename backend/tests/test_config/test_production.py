@@ -11,6 +11,7 @@ def production_settings(**overrides) -> AppSettings:
         "auto_create_schema": False,
         "expose_dev_tokens": False,
         "allow_public_registration": False,
+        "enable_legacy_api": False,
         "redis_url": "redis://redis:6379/0",
         "app_base_url": "https://app.example.com",
         "debug": False,
@@ -43,6 +44,7 @@ def test_development_configuration_is_not_restricted():
             "ALLOW_PUBLIC_REGISTRATION",
         ),
         ("redis_url", None, "REDIS_URL"),
+        ("enable_legacy_api", True, "ENABLE_LEGACY_API"),
         ("app_base_url", "http://localhost:3000", "HTTPS"),
         ("debug", True, "APP_DEBUG"),
         (
