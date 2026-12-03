@@ -51,3 +51,28 @@ def test_openai_registers_only_when_configured(monkeypatch):
     assert openai["available"] is True
     assert openai["has_api_key"] is True
     assert openai["model"] == "test-model"
+
+
+def test_gemini_registers_when_configured(monkeypatch):
+    monkeypatch.setitem(
+        registry._provider_configs,
+        "gemini",
+        ProviderSettings(
+            enabled=True,
+            api_key="test-key-not-real",
+            default_model="gemini-test",
+        ),
+    )
+
+    with TestClient(app) as client:
+        payload = client.get("/api/v1/providers").json()
+
+    gemini = next(
+        provider
+        for provider in payload["providers"]
+        if provider["id"] == "gemini"
+    )
+
+    assert gemini["registered"] is True
+    assert gemini["available"] is True
+    assert gemini["model"] == "gemini-test"

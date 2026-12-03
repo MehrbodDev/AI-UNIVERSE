@@ -130,8 +130,26 @@ def test_factory_reports_openai_as_supported():
 @pytest.mark.parametrize(
     "provider_id",
     [
+        "openai",
         "gemini",
         "claude",
+        "deepseek",
+        "grok",
+        "qwen",
+        "kimi",
+        "mistral",
+        "glm",
+        "perplexity",
+    ],
+)
+def test_factory_reports_external_providers_as_supported(provider_id):
+    assert ProviderFactory.supports_provider(provider_id) is True
+
+
+@pytest.mark.parametrize(
+    "provider_id",
+    [
+        "copilot",
         "unknown",
         "",
         " ",
@@ -153,7 +171,7 @@ def test_factory_creates_provider_by_id():
 def test_factory_rejects_unsupported_provider_creation():
     with pytest.raises(ValueError, match="No provider implementation"):
         ProviderFactory.create_provider(
-            "gemini",
+            "copilot",
             ProviderSettings(),
         )
 

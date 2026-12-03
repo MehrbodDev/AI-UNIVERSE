@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.v1.router import router as v1_router
+from app.config.providers import PROVIDER_IDS
 from app.config.settings import settings
 from app.core.errors import install_exception_handlers
 from app.core.http_client import create_http_client
@@ -31,6 +32,7 @@ from app.providers.errors import (
     ProviderResponseError,
     ProviderTimeoutError,
 )
+from app.providers.factory import ProviderFactory
 from app.providers.lifecycle import (
     ProviderLifecycleInfo,
     ProviderLifecycleManager,
@@ -71,10 +73,17 @@ async def lifespan(app: FastAPI):
     try:
         registry.set_http_client(http_client)
 
-        for provider_id in ("openai",):
+        for provider_id in PROVIDER_IDS:
             config = registry.get_provider_config(provider_id)
 
             if not (config.enabled and config.has_api_key):
+                continue
+
+            if not ProviderFactory.supports_provider(provider_id):
+                logger.warning(
+                    "Configured provider has no implementation",
+                    extra={"provider": provider_id},
+                )
                 continue
 
             try:
