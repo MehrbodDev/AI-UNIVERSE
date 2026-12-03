@@ -4,7 +4,11 @@ import httpx
 
 from app.providers.adapters.base import BaseAdapter
 from app.providers.errors import ProviderResponseError
-from app.providers.models import ProviderRequest, ProviderResponse
+from app.providers.models import (
+    ProviderRequest,
+    ProviderResponse,
+    sequential_messages,
+)
 
 
 class OpenAIAdapter(BaseAdapter):
@@ -69,6 +73,24 @@ class OpenAIAdapter(BaseAdapter):
         request: ProviderRequest,
     ) -> ProviderResponse:
         model = request.model or self.model_name
+        sequence = sequential_messages(request.history, request.message)
+        payload: dict[str, object] = {
+            "model": model,
+            "input": [
+                {
+                    "role": item.role,
+                    "content": item.content,
+                }
+                for item in sequence
+            ],
+            "store": False,
+        }
+
+        if request.system:
+            payload["instructions"] = request.system
+
+        if request.max_output_tokens is not None:
+            payload["max_output_tokens"] = request.max_output_tokens
 
         response = await self._request(
             "POST",
@@ -77,11 +99,7 @@ class OpenAIAdapter(BaseAdapter):
                 "Authorization": f"Bearer {self._api_key}",
                 "Content-Type": "application/json",
             },
-            json={
-                "model": model,
-                "input": request.message,
-                "store": False,
-            },
+            json=payload,
         )
 
         try:

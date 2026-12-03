@@ -17,7 +17,7 @@ from app.schemas.knowledge import (
     KnowledgeAskRequest,
     KnowledgeAskResponse,
 )
-from app.services.modules import build_prompt
+from app.services.modules import build_system_prompt
 from app.services.orchestration import execute_provider
 from app.services.usage import (
     ensure_quota,
@@ -305,9 +305,8 @@ async def ask_documents(
         for document, chunk, _ in selected
     ]
 
-    prompt = build_prompt(
+    system = build_system_prompt(
         "knowledge",
-        payload.question,
         context="\n\n".join(context_parts),
     )
 
@@ -326,7 +325,8 @@ async def ask_documents(
     try:
         result = await execute_provider(
             payload.provider_id,
-            prompt,
+            payload.question,
+            system=system,
         )
     except Exception:
         await release_spend(db, user, reservation)

@@ -41,6 +41,9 @@
 - Central exception handling that never exposes internal exception text.
 - Request correlation IDs in `X-Request-ID`.
 - Provider credentials only on the backend.
+- Conversation history is owner-scoped and provider-specific. Providers receive
+  only the current user's stored turns plus their own prior successful replies,
+  bounded by message/character limits.
 - Existing secure transport is preserved: TLS verification, hostname checks,
   DNS/IP validation, SSRF protection, no redirects, `trust_env=False`.
 - Provider API keys are never sent to the browser.

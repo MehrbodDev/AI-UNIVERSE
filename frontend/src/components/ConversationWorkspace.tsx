@@ -8,7 +8,10 @@ import {
   useState,
 } from "react";
 
-import { ProviderSelector } from "@/components/ProviderSelector";
+import {
+  isProviderReady,
+  ProviderSelector,
+} from "@/components/ProviderSelector";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useProviders } from "@/lib/useProviders";
 import type {
@@ -27,15 +30,26 @@ interface MessageGroup {
 
 function groupMessages(messages: MessagePublic[]): MessageGroup[] {
   const groups: MessageGroup[] = [];
+  const groupsByUser = new Map<string, MessageGroup>();
 
   for (const message of messages) {
     if (message.role === "user") {
-      groups.push({ user: message, replies: [] });
+      const group = { user: message, replies: [] };
+      groups.push(group);
+      groupsByUser.set(message.id, group);
       continue;
     }
 
-    if (message.role === "assistant" && groups.length > 0) {
-      groups[groups.length - 1].replies.push(message);
+    if (message.role !== "assistant") {
+      continue;
+    }
+
+    const group = message.retry_of
+      ? groupsByUser.get(message.retry_of)
+      : groups[groups.length - 1];
+
+    if (group) {
+      group.replies.push(message);
     }
   }
 
@@ -61,6 +75,7 @@ function transientResultMessage(
     output_tokens: result.usage?.output_tokens ?? null,
     cost_usd: result.usage?.cost_usd ?? null,
     request_group: requestGroup,
+    retry_of: null,
     created_at: new Date().toISOString(),
   };
 }
@@ -207,39 +222,49 @@ export function ConversationWorkspace({
     () => groupMessages(detail?.messages ?? []),
     [detail],
   );
+  const readyProviders = useMemo(
+    () => providers.filter(isProviderReady),
+    [providers],
+  );
+  const requiredProviders =
+    readyProviders.length === 0
+      ? minProviders
+      : Math.min(minProviders, readyProviders.length);
+
+  useEffect(() => {
+    if (providers.length === 0) {
+      return;
+    }
+
+    const readyIds = new Set(
+      providers.filter(isProviderReady).map((provider) => provider.id),
+    );
+
+    setSelected((current) => {
+      const retained = current.filter((providerId) =>
+        readyIds.has(providerId),
+      );
+
+      return retained.length === current.length ? current : retained;
+    });
+  }, [providers]);
 
   useEffect(() => {
     if (providers.length === 0 || selected.length > 0) {
       return;
     }
 
-    const ordered = [...providers].sort((a, b) => {
+    const ordered = [...readyProviders].sort((a, b) => {
       if (a.id === "mock") return -1;
       if (b.id === "mock") return 1;
-      if (a.registered !== b.registered) {
-        return a.registered ? -1 : 1;
-      }
       return a.name.localeCompare(b.name);
     });
-    const preferred = ordered
-      .filter((provider) => provider.registered || provider.available)
+    const picks = ordered
+      .slice(0, maxProviders)
       .map((provider) => provider.id);
-    const picks = preferred.slice(0, maxProviders);
-
-    if (picks.length < Math.min(minProviders, ordered.length)) {
-      for (const provider of ordered) {
-        if (picks.length >= Math.min(minProviders, ordered.length)) {
-          break;
-        }
-
-        if (!picks.includes(provider.id)) {
-          picks.push(provider.id);
-        }
-      }
-    }
 
     setSelected(picks);
-  }, [providers, selected.length, minProviders, maxProviders]);
+  }, [providers.length, readyProviders, selected.length, maxProviders]);
 
   const loadConversations = useCallback(async () => {
     setConversationsLoading(true);
@@ -355,8 +380,10 @@ export function ConversationWorkspace({
       return;
     }
 
-    if (selected.length < minProviders) {
-      setNotice(`Select at least ${minProviders} provider(s).`);
+    if (selected.length < requiredProviders) {
+      setNotice(
+        `Select at least ${requiredProviders} available provider(s).`,
+      );
       return;
     }
 
@@ -511,8 +538,7 @@ export function ConversationWorkspace({
 
   const selectedUnavailable = providers.filter(
     (provider) =>
-      selected.includes(provider.id) &&
-      (!provider.registered || provider.lifecycle_status !== "ready"),
+      selected.includes(provider.id) && !isProviderReady(provider),
   );
 
   return (
@@ -697,7 +723,7 @@ export function ConversationWorkspace({
                 selected={selected}
                 onChange={setSelected}
                 disabled={sending}
-                minSelected={minProviders}
+                minSelected={requiredProviders}
                 maxSelected={maxProviders}
                 compact
               />
@@ -814,7 +840,7 @@ export function ConversationWorkspace({
               disabled={
                 sending ||
                 providersLoading ||
-                selected.length < minProviders ||
+                selected.length < requiredProviders ||
                 selected.length > maxProviders ||
                 !input.trim()
               }

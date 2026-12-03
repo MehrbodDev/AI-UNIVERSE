@@ -14,7 +14,7 @@ from app.providers.errors import (
     ProviderResponseError,
     ProviderTimeoutError,
 )
-from app.providers.models import ProviderRequest
+from app.providers.models import ProviderMessage, ProviderRequest
 
 
 TEST_API_KEY = "test-openai-key"
@@ -198,7 +198,9 @@ def test_openai_adapter_sends_responses_api_request():
 
             assert captured["body"] == {
                 "model": "gpt-4.1-mini",
-                "input": "Hello",
+                "input": [
+                    {"role": "user", "content": "Hello"},
+                ],
                 "store": False,
             }
 
@@ -232,6 +234,57 @@ def test_openai_adapter_uses_requested_model():
 
             assert response.model == "requested-model"
             assert captured["body"]["model"] == "requested-model"
+
+        finally:
+            await client.aclose()
+
+    asyncio.run(run_test())
+
+
+def test_openai_adapter_sends_system_history_and_output_limit():
+    captured = {}
+
+    async def handler(request):
+        captured["body"] = json.loads(request.content)
+
+        return httpx.Response(
+            200,
+            json=successful_payload(),
+        )
+
+    async def run_test():
+        adapter, client = create_adapter(handler)
+
+        try:
+            await adapter.generate(
+                ProviderRequest(
+                    message="Current question",
+                    system="Answer carefully.",
+                    history=[
+                        ProviderMessage(
+                            role="user",
+                            content="Earlier question",
+                        ),
+                        ProviderMessage(
+                            role="assistant",
+                            content="Earlier answer",
+                        ),
+                    ],
+                    max_output_tokens=512,
+                )
+            )
+
+            assert captured["body"] == {
+                "model": "gpt-4.1-mini",
+                "instructions": "Answer carefully.",
+                "input": [
+                    {"role": "user", "content": "Earlier question"},
+                    {"role": "assistant", "content": "Earlier answer"},
+                    {"role": "user", "content": "Current question"},
+                ],
+                "max_output_tokens": 512,
+                "store": False,
+            }
 
         finally:
             await client.aclose()

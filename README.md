@@ -34,7 +34,8 @@ controlled agent tasks.
 - Server-enforced adult eligibility (18+) for both registration and bootstrap
   administrator creation.
 - Persistent conversations and messages with ownership isolation, search,
-  pagination, rename, delete, retry, and history opt-out.
+  pagination, rename, delete, retry, bounded provider-specific context, and
+  history opt-out.
 - Concurrent 1–5 provider orchestration with independent failures, stable
   ordering, timeouts, duration, and token usage when reported.
 - Per-minute and daily request quotas plus optional monthly spend limits with
@@ -253,7 +254,7 @@ registration until email delivery and approved age assurance are configured.
 
 Latest verified in this repository:
 
-- Backend: **569 tests passed, 1 skipped** (`python -m pytest -q`), dependency check clean.
+- Backend: **581 tests passed, 1 skipped** (`python -m pytest -q`), dependency check clean.
 - Migrations: all three upgrade, downgrade, and re-upgrade on SQLite and PostgreSQL.
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
 - End-to-end: **6 Playwright Chromium tests passed**.

@@ -6,7 +6,11 @@ import httpx
 
 from app.providers.adapters.base import BaseAdapter
 from app.providers.errors import ProviderResponseError
-from app.providers.models import ProviderRequest, ProviderResponse
+from app.providers.models import (
+    ProviderRequest,
+    ProviderResponse,
+    sequential_messages,
+)
 
 
 class AnthropicAdapter(BaseAdapter):
@@ -60,6 +64,22 @@ class AnthropicAdapter(BaseAdapter):
         request: ProviderRequest,
     ) -> ProviderResponse:
         model = request.model or self.model_name
+        sequence = sequential_messages(request.history, request.message)
+        payload: dict[str, object] = {
+            "model": model,
+            "max_tokens": request.max_output_tokens or 1024,
+            "messages": [
+                {
+                    "role": item.role,
+                    "content": item.content,
+                }
+                for item in sequence
+            ],
+        }
+
+        if request.system:
+            payload["system"] = request.system
+
         response = await self._request(
             "POST",
             f"{self._base_url}/messages",
@@ -68,13 +88,7 @@ class AnthropicAdapter(BaseAdapter):
                 "anthropic-version": "2023-06-01",
                 "Content-Type": "application/json",
             },
-            json={
-                "model": model,
-                "max_tokens": 1024,
-                "messages": [
-                    {"role": "user", "content": request.message},
-                ],
-            },
+            json=payload,
         )
 
         try:

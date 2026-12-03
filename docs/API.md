@@ -36,8 +36,8 @@ Interactive documentation is available at `/docs` and the OpenAPI schema at
 | GET | `/conversations/{id}` | Owner only |
 | PATCH | `/conversations/{id}` | Title, providers, archive |
 | DELETE | `/conversations/{id}` | Owner only |
-| POST | `/conversations/{id}/messages` | 1–5 providers; Chat/Arena need 2+ |
-| POST | `/conversations/{id}/messages/{message_id}/retry` | Re-runs a user message |
+| POST | `/conversations/{id}/messages` | 1–5 providers; Chat/Arena require 2+ when two are registered |
+| POST | `/conversations/{id}/messages/{message_id}/retry` | Re-runs a user message with context before it |
 
 ### Providers and usage
 

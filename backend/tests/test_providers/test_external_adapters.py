@@ -13,7 +13,7 @@ from app.providers.adapters.openai_compatible_adapter import (
     OpenAICompatibleAdapter,
 )
 from app.providers.factory import ProviderFactory
-from app.providers.models import ProviderRequest
+from app.providers.models import ProviderMessage, ProviderRequest
 
 
 def test_openai_compatible_adapter_parses_response():
@@ -51,7 +51,21 @@ def test_openai_compatible_adapter_parses_response():
                 http_client=client,
             )
             return await adapter.generate(
-                ProviderRequest(message="Hello compatible")
+                ProviderRequest(
+                    message="Hello compatible",
+                    system="Be concise.",
+                    history=[
+                        ProviderMessage(
+                            role="user",
+                            content="Earlier compatible",
+                        ),
+                        ProviderMessage(
+                            role="assistant",
+                            content="Earlier compatible reply",
+                        ),
+                    ],
+                    max_output_tokens=256,
+                )
             )
         finally:
             await client.aclose()
@@ -60,7 +74,16 @@ def test_openai_compatible_adapter_parses_response():
 
     assert captured["path"] == "/v1/chat/completions"
     assert captured["auth"] == "Bearer test-key"
-    assert captured["body"]["messages"][0]["content"] == "Hello compatible"
+    assert captured["body"]["max_tokens"] == 256
+    assert captured["body"]["messages"] == [
+        {"role": "system", "content": "Be concise."},
+        {"role": "user", "content": "Earlier compatible"},
+        {
+            "role": "assistant",
+            "content": "Earlier compatible reply",
+        },
+        {"role": "user", "content": "Hello compatible"},
+    ]
     assert response.content == "compatible reply"
     assert response.provider == "deepseek"
     assert response.input_tokens == 4
@@ -73,6 +96,7 @@ def test_gemini_adapter_parses_response():
     def handler(request: httpx.Request) -> httpx.Response:
         captured["path"] = request.url.path
         captured["key"] = request.headers.get("x-goog-api-key")
+        captured["body"] = json.loads(request.content)
         return httpx.Response(
             200,
             json={
@@ -100,7 +124,21 @@ def test_gemini_adapter_parses_response():
                 http_client=client,
             )
             return await adapter.generate(
-                ProviderRequest(message="Hello Gemini")
+                ProviderRequest(
+                    message="Hello Gemini",
+                    system="Be concise.",
+                    history=[
+                        ProviderMessage(
+                            role="user",
+                            content="Earlier Gemini",
+                        ),
+                        ProviderMessage(
+                            role="assistant",
+                            content="Earlier Gemini reply",
+                        ),
+                    ],
+                    max_output_tokens=128,
+                )
             )
         finally:
             await client.aclose()
@@ -111,6 +149,26 @@ def test_gemini_adapter_parses_response():
         "/models/gemini-test:generateContent"
     )
     assert captured["key"] == "gemini-key"
+    assert captured["body"]["systemInstruction"] == {
+        "parts": [{"text": "Be concise."}],
+    }
+    assert captured["body"]["generationConfig"] == {
+        "maxOutputTokens": 128,
+    }
+    assert captured["body"]["contents"] == [
+        {
+            "role": "user",
+            "parts": [{"text": "Earlier Gemini"}],
+        },
+        {
+            "role": "model",
+            "parts": [{"text": "Earlier Gemini reply"}],
+        },
+        {
+            "role": "user",
+            "parts": [{"text": "Hello Gemini"}],
+        },
+    ]
     assert response.content == "gemini reply"
     assert response.provider == "gemini"
     assert response.input_tokens == 3
@@ -148,7 +206,21 @@ def test_anthropic_adapter_parses_response():
                 http_client=client,
             )
             return await adapter.generate(
-                ProviderRequest(message="Hello Claude")
+                ProviderRequest(
+                    message="Hello Claude",
+                    system="Be concise.",
+                    history=[
+                        ProviderMessage(
+                            role="user",
+                            content="Earlier Claude",
+                        ),
+                        ProviderMessage(
+                            role="assistant",
+                            content="Earlier Claude reply",
+                        ),
+                    ],
+                    max_output_tokens=512,
+                )
             )
         finally:
             await client.aclose()
@@ -158,7 +230,16 @@ def test_anthropic_adapter_parses_response():
     assert captured["path"] == "/v1/messages"
     assert captured["key"] == "claude-key"
     assert captured["version"] == "2023-06-01"
-    assert captured["body"]["messages"][0]["content"] == "Hello Claude"
+    assert captured["body"]["system"] == "Be concise."
+    assert captured["body"]["max_tokens"] == 512
+    assert captured["body"]["messages"] == [
+        {"role": "user", "content": "Earlier Claude"},
+        {
+            "role": "assistant",
+            "content": "Earlier Claude reply",
+        },
+        {"role": "user", "content": "Hello Claude"},
+    ]
     assert response.content == "claude reply"
     assert response.provider == "claude"
     assert response.input_tokens == 7

@@ -14,7 +14,23 @@
 All external adapters are tested with mocked HTTP transports. **No live external
 provider request has been validated.** The catalog is metadata, not a claim of
 availability. The API reports `catalog_status`, `lifecycle_status`, `registered`,
-and `available` separately.
+and `available` separately. The frontend enables only providers that are
+registered, available, and lifecycle `ready`; unavailable or planned providers
+remain visible but disabled with their reason.
+
+## Context and output limits
+
+Conversation history is built per provider from the current user's stored
+conversation only. Each provider receives prior user turns plus its own prior
+successful replies, never another provider's replies. Retry requests rebuild
+history before the original user message, and retry metadata prevents duplicate
+assistant turns. History is omitted entirely when the user disables
+`store_history`.
+
+System instructions are sent separately from user messages using the official
+field for each API. `MAX_CONTEXT_MESSAGES`, `MAX_CONTEXT_CHARS`, and
+`PROVIDER_MAX_OUTPUT_TOKENS` bound the request. Adapters use mocked tests for
+system, history, and limit serialization.
 
 ## Default endpoints/models
 

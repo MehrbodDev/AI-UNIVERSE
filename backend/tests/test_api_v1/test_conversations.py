@@ -23,12 +23,19 @@ def _create(
     return response.json()
 
 
-def _send(client, csrf, conversation_id, message="Hello"):
+def _send(
+    client,
+    csrf,
+    conversation_id,
+    message="Hello",
+    *,
+    providers=("mock", "openai"),
+):
     return client.post(
         f"/api/v1/conversations/{conversation_id}/messages",
         json={
             "message": message,
-            "provider_ids": ["mock", "openai"],
+            "provider_ids": list(providers),
         },
         headers={"X-CSRF-Token": csrf},
     )
@@ -73,7 +80,34 @@ def test_conversation_is_persisted_with_independent_results(
     }
 
 
-def test_chat_requires_at_least_two_providers(client, account):
+def test_chat_requires_two_providers_when_two_are_registered(
+    client,
+    account,
+    monkeypatch,
+):
+    conversation = _create(
+        client,
+        account.csrf,
+        providers=("mock",),
+    )
+    monkeypatch.setattr(
+        "app.services.conversations._registered_provider_count",
+        lambda: 2,
+    )
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"message": "Hello", "provider_ids": ["mock"]},
+        headers={"X-CSRF-Token": account.csrf},
+    )
+
+    assert response.status_code == 400
+
+
+def test_chat_can_use_one_provider_when_only_one_is_registered(
+    client,
+    account,
+):
     conversation = _create(
         client,
         account.csrf,
@@ -86,7 +120,8 @@ def test_chat_requires_at_least_two_providers(client, account):
         headers={"X-CSRF-Token": account.csrf},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 200
+    assert response.json()["results"][0]["status"] == "success"
 
 
 def test_conversation_ownership_is_enforced(
@@ -173,6 +208,7 @@ def test_retry_failed_provider_request(client, account):
         f"/api/v1/conversations/{conversation['id']}"
     ).json()
     assert len(updated["messages"]) == 4
+    assert updated["messages"][-1]["retry_of"] == user_message["id"]
 
 
 def test_conversation_survives_a_new_application_lifespan(
@@ -242,3 +278,152 @@ def test_modules_apply_server_side_prompts(client, account):
     reply = response.json()["results"][0]["reply"]
     assert "Research Lab assistant" in reply
     assert "Research question" in reply
+
+
+def test_multi_turn_conversation_sends_prior_user_context(
+    client,
+    account,
+):
+    conversation = _create(
+        client,
+        account.csrf,
+        module="research",
+        providers=("mock",),
+    )
+
+    first = _send(
+        client,
+        account.csrf,
+        conversation["id"],
+        "First research turn",
+        providers=("mock",),
+    )
+    assert first.status_code == 200
+    assert first.json()["results"][0]["status"] == "success"
+
+    second = _send(
+        client,
+        account.csrf,
+        conversation["id"],
+        "Follow-up research turn",
+        providers=("mock",),
+    )
+
+    assert second.status_code == 200
+    reply = second.json()["results"][0]["reply"]
+    assert "Earlier user messages:" in reply
+    assert "First research turn" in reply
+    assert "Follow-up research turn" in reply
+
+
+def test_retry_uses_context_before_the_original_user_message(
+    client,
+    account,
+):
+    conversation = _create(
+        client,
+        account.csrf,
+        module="research",
+        providers=("mock",),
+    )
+    _send(
+        client,
+        account.csrf,
+        conversation["id"],
+        "Context before retry",
+        providers=("mock",),
+    )
+    _send(
+        client,
+        account.csrf,
+        conversation["id"],
+        "Message to retry",
+        providers=("mock",),
+    )
+
+    detail = client.get(
+        f"/api/v1/conversations/{conversation['id']}"
+    ).json()
+    source = [
+        message
+        for message in detail["messages"]
+        if message["role"] == "user"
+    ][1]
+
+    response = client.post(
+        (
+            f"/api/v1/conversations/{conversation['id']}"
+            f"/messages/{source['id']}/retry"
+        ),
+        json={"provider_ids": ["mock"]},
+        headers={"X-CSRF-Token": account.csrf},
+    )
+
+    assert response.status_code == 200
+    reply = response.json()["results"][0]["reply"]
+    context = reply.split("Earlier user messages:", 1)[1]
+    assert "Context before retry" in context
+    assert "Message to retry" not in context
+
+
+def test_history_preference_disables_prior_context(client, account):
+    preference = client.patch(
+        "/api/v1/account/preferences",
+        json={"store_history": False},
+        headers={"X-CSRF-Token": account.csrf},
+    )
+    assert preference.status_code == 200
+
+    conversation = _create(
+        client,
+        account.csrf,
+        module="research",
+        providers=("mock",),
+    )
+    _send(
+        client,
+        account.csrf,
+        conversation["id"],
+        "Do not retain this turn",
+        providers=("mock",),
+    )
+
+    response = _send(
+        client,
+        account.csrf,
+        conversation["id"],
+        "Fresh turn without history",
+        providers=("mock",),
+    )
+
+    assert response.status_code == 200
+    reply = response.json()["results"][0]["reply"]
+    assert "Earlier user messages:" not in reply
+    assert "Do not retain this turn" not in reply
+
+
+def test_conversation_context_ownership_is_enforced_for_send(
+    client,
+    account,
+    register_user,
+):
+    conversation = _create(client, account.csrf)
+    _send(
+        client,
+        account.csrf,
+        conversation["id"],
+        "Private first turn",
+        providers=("mock",),
+    )
+    other = register_user()
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={
+            "message": "Attempt to read another user's context",
+            "provider_ids": ["mock"],
+        },
+        headers={"X-CSRF-Token": other.csrf},
+    )
+
+    assert response.status_code == 404

@@ -121,6 +121,7 @@ class MessagePublic(BaseModel):
     output_tokens: int | None = None
     cost_usd: float | None = None
     request_group: str | None = None
+    retry_of: str | None = None
     created_at: datetime
 
 

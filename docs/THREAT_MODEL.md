@@ -1,7 +1,7 @@
 # AI UNIVERSE Threat Model
 
-**Date:** 2026-12-01  
-**Scope:** `agent/complete-ai-universe`; remote HEAD `800cb42`, with unpushed local audit commits  
+**Date:** 2026-12-03
+**Scope:** `agent/complete-ai-universe`; draft PR [#2](https://github.com/MehrbodDev/AI-UNIVERSE/pull/2)
 **Method:** STRIDE, source review, configuration review, dependency audit, automated tests
 
 ## Assets
@@ -52,10 +52,10 @@
 | --- | --- | --- | --- |
 | Spoofing | Stolen session or forged login | Argon2, random opaque tokens, secure cookies, login throttling | Mostly mitigated; no MFA |
 | Tampering | Cross-site state change | CSRF double-submit + per-session hash; origin checks on login/register/reset | Mitigated |
-| Repudiation | Missing security audit trail | Audit events for account actions; login attempts not all audited | Partial |
+| Repudiation | Missing security audit trail | Audit events cover login success/failure/throttle/unverified and admin actions; tokens/bodies excluded | Mitigated |
 | Information disclosure | Cross-user conversation/document access | Ownership filters on all services; tests | Mitigated |
 | Information disclosure | Secret leakage to browser/logs | Secrets backend-only; sanitized errors; no body logging | Mitigated |
-| Denial of service | Unlimited login/reset/provider abuse | Redis-backed throttles in production; quotas | Partial: quota counters are not atomic; login check/record has a race |
+| Denial of service | Unlimited login/reset/provider abuse | Redis-backed atomic login and quota counters; spend reservations | Mitigated in production configuration |
 | Denial of service | Oversized upload/request | 2 MB body limit, 1 MB document limit | Mitigated |
 | Elevation of privilege | User reaches admin routes | `require_admin`; self-demotion guard | Mitigated |
 | Elevation of privilege | Unauthenticated legacy chat use | Legacy endpoints disabled outside development and rejected in production config | Fixed in branch |
@@ -82,9 +82,12 @@
 ## Assumptions and limits
 
 - Production is expected behind a TLS reverse proxy with rate limiting at the edge.
-- Redis is required in production for shared throttling; local tests use `fakeredis`.
+- Redis is required in production for shared throttling. Real Redis
+  concurrency tests run in CI; local unit tests use an in-memory/fake backend.
 - PostgreSQL is the intended production database; SQLite is used for local/test.
+  PostgreSQL migrations and API smoke run in CI.
 - SMTP delivery is implemented but has not been validated against a real mail
   server; government-grade age assurance is **not implemented**.
-- No container runtime was available for Docker validation.
+- Docker image builds and Compose startup run in CI. This host has no
+  container runtime for local repetition.
 - The threat model does not cover physical security, cloud account compromise, or provider-side breaches.

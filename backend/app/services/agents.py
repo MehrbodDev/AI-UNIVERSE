@@ -19,7 +19,7 @@ from app.schemas.agent import (
     AgentRunResponse,
     AgentUpdate,
 )
-from app.services.modules import build_prompt
+from app.services.modules import build_system_prompt
 from app.services.orchestration import execute_provider
 from app.services.usage import (
     ensure_quota,
@@ -209,9 +209,8 @@ async def run_agent(
     await db.flush()
 
     request_group = uuid.uuid4().hex
-    prompt = build_prompt(
+    system = build_system_prompt(
         "agents",
-        task,
         instructions=cast(str, agent.instructions),
     )
 
@@ -226,7 +225,11 @@ async def run_agent(
     )
 
     try:
-        result = await execute_provider(agent.provider_id, prompt)
+        result = await execute_provider(
+            agent.provider_id,
+            task,
+            system=system,
+        )
     except Exception:
         await release_spend(db, user, reservation)
         raise

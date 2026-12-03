@@ -20,6 +20,8 @@ and orchestration tests plus new coverage for:
 - Redis and in-memory throttling, production fail-closed configuration
 - session cookies, expiry/revocation, logout, CSRF, password reset
 - persistent conversations, retries, ownership isolation
+- multi-turn provider context, retry context boundaries, provider-specific
+  history, bounded history windows, and history opt-out
 - history opt-out and usage accounting
 - spend reservations, unknown-cost blocking, concurrent budget checks
 - knowledge upload/search/ask, file validation, usage accounting
@@ -64,10 +66,14 @@ DATABASE_URL=sqlite+aiosqlite:////tmp/test.db alembic upgrade head
 ## End-to-end
 
 A Playwright Chromium suite covers registration, email verification, dashboard
-loading, provider loading, a multi-provider conversation, persistence after
-reload, logout/login, account deletion, knowledge upload/ask, agent
-configuration/run, admin invitation onboarding, Arena comparison, preference
+loading, unavailable-provider disabling, conversation creation and persistence
+after reload, logout/login, account deletion, knowledge upload/ask, agent
+configuration/run, admin invitation onboarding, Arena usage, preference
 persistence, and account session display.
+
+The suite passed locally after installing the host Chromium dependencies and in
+CI. A host that lacks Chromium shared libraries or fonts must install the
+Playwright system dependencies before repeating the run.
 
 ```bash
 cd frontend
@@ -77,7 +83,8 @@ E2E_BACKEND_PYTHON=python npm run test:e2e
 
 The Playwright config starts the backend with a temporary SQLite database,
 `EXPOSE_DEV_TOKENS=true` for the verification flow, and starts the Next.js
-development server automatically. Latest local result: **6 passed**.
+development server automatically. Latest local result: **6 passed**; CI
+has also passed the same suite.
 
 CI also builds both Docker images and starts the full Compose stack (backend,
 frontend, Redis), then verifies health, readiness, and frontend availability.

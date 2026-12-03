@@ -49,13 +49,14 @@ MODULE_PROMPTS: dict[str, str] = {
 }
 
 
-def build_prompt(
+def build_system_prompt(
     module: WorkspaceModule,
-    message: str,
     *,
     context: str = "",
     instructions: str = "",
 ) -> str:
+    """Build module instructions separated from conversation messages."""
+
     sections: list[str] = []
     prompt = MODULE_PROMPTS.get(module, "")
 
@@ -74,6 +75,30 @@ def build_prompt(
             + context.strip()
         )
 
-    sections.append("User message:\n" + message)
-
     return "\n\n".join(sections)
+
+
+def build_prompt(
+    module: WorkspaceModule,
+    message: str,
+    *,
+    context: str = "",
+    instructions: str = "",
+) -> str:
+    """Build a legacy single-message prompt.
+
+    New code should pass the system prompt and conversation history through
+    ``ProviderRequest`` instead. This function remains for compatibility with
+    callers that only support a single user message.
+    """
+
+    system = build_system_prompt(
+        module,
+        context=context,
+        instructions=instructions,
+    )
+
+    if system:
+        return system + "\n\nUser message:\n" + message
+
+    return message

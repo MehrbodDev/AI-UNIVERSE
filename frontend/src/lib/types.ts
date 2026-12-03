@@ -80,6 +80,7 @@ export interface MessagePublic {
   output_tokens: number | null;
   cost_usd: number | null;
   request_group: string | null;
+  retry_of: string | null;
   created_at: string;
 }
 

@@ -29,12 +29,15 @@ database.
 4. `ensure_quota` checks per-minute and daily limits.
 5. `reserve_spend` locks the monthly budget and reserves configured per-request
    amounts; it rejects missing pricing/unknown costs instead of bypassing limits.
-6. The backend applies the module prompt and calls `execute_providers`.
-7. Each provider runs concurrently and failures are isolated.
+6. The backend builds a bounded, provider-specific history from stored user
+   turns and that provider's prior successful replies, then applies the module
+   system prompt and calls `execute_providers`.
+7. Each provider runs concurrently with independent history and failures are
+   isolated.
 8. `settle_spend` records usage and settles or conservatively consumes the
    reservation; unknown external costs are flagged, never counted as zero.
 9. User and assistant messages are written in the same commit when history is
-   enabled. Content is not stored when history is disabled.
+   enabled. Content is not stored or reused as context when history is disabled.
 
 ## Persistence model
 
@@ -60,6 +63,20 @@ All text modules use the same persistent conversation engine with a different
 server-side prompt: `chat`, `arena`, `research`, `classroom`, `code`,
 `creative`, `agents`, and `knowledge`. Prompts are applied on the server and
 cannot be bypassed by clients.
+
+## Provider request contract
+
+`ProviderRequest` carries the current message, optional model, system
+instructions, bounded conversation history, and an output-token limit. Adapters
+serialize those fields using each official API shape: Responses `instructions`
+and `input`, chat-completions system/messages, Gemini `systemInstruction`, and
+Anthropic top-level `system`. History is filtered by provider and owner before
+it reaches an adapter. Only the current user's stored conversation is eligible,
+and a provider never receives another provider's assistant replies.
+
+`MAX_CONTEXT_MESSAGES`, `MAX_CONTEXT_CHARS`, and
+`PROVIDER_MAX_OUTPUT_TOKENS` bound context and generation. History is disabled
+for both storage and provider context when the user turns off `store_history`.
 
 ## Frontend
 

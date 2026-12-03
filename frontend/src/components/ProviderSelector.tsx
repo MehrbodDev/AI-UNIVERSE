@@ -14,6 +14,14 @@ function lifecycleClasses(status: string): string {
   return "border-red-400/20 bg-red-400/10 text-red-300";
 }
 
+export function isProviderReady(provider: ProviderStatus): boolean {
+  return (
+    provider.registered &&
+    provider.available &&
+    provider.lifecycle_status === "ready"
+  );
+}
+
 export function ProviderSelector({
   providers,
   selected,
@@ -52,7 +60,7 @@ export function ProviderSelector({
     onChange([...selected, providerId]);
   }
 
-  const registered = providers.filter((provider) => provider.registered);
+  const readyCount = providers.filter(isProviderReady).length;
 
   return (
     <div>
@@ -65,6 +73,8 @@ export function ProviderSelector({
       >
         {providers.map((provider) => {
           const isSelected = selected.includes(provider.id);
+          const ready = isProviderReady(provider);
+          const disabledByAvailability = !ready && !isSelected;
           const disabledByLimit =
             !isSelected && selected.length >= maxSelected;
 
@@ -73,12 +83,20 @@ export function ProviderSelector({
               key={provider.id}
               type="button"
               onClick={() => toggle(provider.id)}
-              disabled={disabled || disabledByLimit}
+              disabled={
+                disabled ||
+                disabledByAvailability ||
+                disabledByLimit
+              }
               aria-pressed={isSelected}
+              aria-label={`${provider.name}: ${
+                ready ? "available" : provider.reason
+              }`}
+              title={provider.reason}
               className={`rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 isSelected
                   ? "border-blue-500/60 bg-blue-500/[0.09]"
-                  : "border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.05]"
+                  : "border-white/[0.08] bg-white/[0.02] enabled:hover:bg-white/[0.05]"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -97,6 +115,15 @@ export function ProviderSelector({
                   {provider.lifecycle_status.replaceAll("_", " ")}
                 </span>
               </div>
+
+              <p
+                className="mt-2 line-clamp-2 text-[10px] leading-4 text-slate-500"
+                title={provider.reason}
+              >
+                {ready
+                  ? "Registered and available"
+                  : provider.reason}
+              </p>
             </button>
           );
         })}
@@ -108,7 +135,7 @@ export function ProviderSelector({
           {maxSelected}
         </span>
         <span>
-          {registered.length} registered of {providers.length}
+          {readyCount} ready of {providers.length}
         </span>
       </div>
     </div>

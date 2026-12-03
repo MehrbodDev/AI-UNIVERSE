@@ -30,28 +30,21 @@ repository’s SHA-pinning requirement.
 
 ## Actual run status
 
-The workflow is active.
+The workflow is active. Current results are visible on the draft pull request:
 
-A verified successful run on HEAD `c254dde` (newer HEAD runs also pass; see Actions):
+- Actions: https://github.com/MehrbodDev/AI-UNIVERSE/actions
+- PR checks: https://github.com/MehrbodDev/AI-UNIVERSE/pull/2/checks
 
-- Push run: [46753705488](https://github.com/MehrbodDev/AI-UNIVERSE/actions/runs/46753705488) — **success**
-- PR run: [46753714430](https://github.com/MehrbodDev/AI-UNIVERSE/actions/runs/46753714430) — **success**
-
-All jobs passed:
-
-| Job | Result |
-| --- | --- |
-| Backend tests | success |
-| Frontend checks | success |
-| Browser end-to-end | success |
-| PostgreSQL integration | success |
-| Redis integration | success |
-| Docker build and Compose | success |
+A verified run on `7d529f0` completed all six jobs successfully: Backend tests,
+Frontend checks, Browser end-to-end, PostgreSQL integration, Redis integration,
+and Docker build and Compose. Every new commit must trigger and pass a fresh run;
+older run links are not evidence for a later HEAD.
 
 ## Local evidence
 
-- 569 backend tests passed, 1 skipped (real Redis was unavailable locally).
-- `uv pip check`: 70 packages compatible.
+- 581 backend tests passed, 1 skipped (real Redis was unavailable locally).
+- `pip check`: no broken requirements.
 - Frontend typecheck, lint, production build passed.
-- 6 Playwright Chromium tests passed locally.
+- 6 Playwright Chromium journeys pass locally after installing the host browser
+  libraries, and in CI.
 - Alembic upgrade, downgrade, and re-upgrade passed on SQLite and PostgreSQL.

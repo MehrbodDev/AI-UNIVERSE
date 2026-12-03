@@ -97,6 +97,17 @@ class AppSettings(BaseModel):
     max_request_bytes: int = Field(default=2_000_000, ge=1024, le=10_000_000)
     max_message_chars: int = Field(default=10000, ge=1, le=100_000)
     max_response_chars: int = Field(default=100_000, ge=1, le=1_000_000)
+    max_context_messages: int = Field(default=20, ge=0, le=100)
+    max_context_chars: int = Field(
+        default=40_000,
+        ge=0,
+        le=200_000,
+    )
+    provider_max_output_tokens: int = Field(
+        default=1024,
+        ge=1,
+        le=32768,
+    )
     rate_limit_per_minute: int = Field(default=30, ge=0, le=100_000)
     daily_request_quota: int = Field(default=200, ge=0, le=1_000_000)
     monthly_spend_limit_usd: float | None = None
@@ -436,6 +447,18 @@ def load_app_settings() -> AppSettings:
         max_response_chars=os.getenv(
             "MAX_RESPONSE_CHARS",
             "100000",
+        ),
+        max_context_messages=os.getenv(
+            "MAX_CONTEXT_MESSAGES",
+            "20",
+        ),
+        max_context_chars=os.getenv(
+            "MAX_CONTEXT_CHARS",
+            "40000",
+        ),
+        provider_max_output_tokens=os.getenv(
+            "PROVIDER_MAX_OUTPUT_TOKENS",
+            "1024",
         ),
         rate_limit_per_minute=os.getenv(
             "RATE_LIMIT_PER_MINUTE",

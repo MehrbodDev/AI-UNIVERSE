@@ -6,7 +6,11 @@ import httpx
 
 from app.providers.adapters.base import BaseAdapter
 from app.providers.errors import ProviderResponseError
-from app.providers.models import ProviderRequest, ProviderResponse
+from app.providers.models import (
+    ProviderRequest,
+    ProviderResponse,
+    sequential_messages,
+)
 
 
 class GeminiAdapter(BaseAdapter):
@@ -60,6 +64,31 @@ class GeminiAdapter(BaseAdapter):
         request: ProviderRequest,
     ) -> ProviderResponse:
         model = request.model or self.model_name
+        sequence = sequential_messages(request.history, request.message)
+        payload: dict[str, object] = {
+            "contents": [
+                {
+                    "role": (
+                        "model"
+                        if item.role == "assistant"
+                        else "user"
+                    ),
+                    "parts": [{"text": item.content}],
+                }
+                for item in sequence
+            ],
+        }
+
+        if request.system:
+            payload["systemInstruction"] = {
+                "parts": [{"text": request.system}],
+            }
+
+        if request.max_output_tokens is not None:
+            payload["generationConfig"] = {
+                "maxOutputTokens": request.max_output_tokens,
+            }
+
         response = await self._request(
             "POST",
             f"{self._base_url}/models/{model}:generateContent",
@@ -67,13 +96,7 @@ class GeminiAdapter(BaseAdapter):
                 "x-goog-api-key": self._api_key,
                 "Content-Type": "application/json",
             },
-            json={
-                "contents": [
-                    {
-                        "parts": [{"text": request.message}],
-                    }
-                ]
-            },
+            json=payload,
         )
 
         try:

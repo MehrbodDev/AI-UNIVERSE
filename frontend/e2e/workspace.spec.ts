@@ -65,6 +65,11 @@ test("a conversation is created, compared, and persists after reload", async ({
   await page.goto("/chat");
   await expect(page.getByText("Start a multi-provider conversation")).toBeVisible();
 
+  const unavailableProvider = page.getByRole("button", {
+    name: /ChatGPT:/,
+  });
+  await expect(unavailableProvider).toBeDisabled();
+
   const composer = page.getByPlaceholder("Message AI UNIVERSE...");
   await composer.fill("Hello from the browser test");
 

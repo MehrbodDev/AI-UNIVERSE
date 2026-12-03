@@ -14,7 +14,11 @@ from app.providers.errors import (
     ProviderResponseError,
     ProviderTimeoutError,
 )
-from app.providers.models import ProviderRequest, ProviderResponse
+from app.providers.models import (
+    ProviderMessage,
+    ProviderRequest,
+    ProviderResponse,
+)
 from app.providers.registry import registry
 from app.schemas.conversation import (
     ProviderResult,
@@ -79,6 +83,8 @@ async def execute_provider(
     message: str,
     *,
     model: str | None = None,
+    system: str | None = None,
+    history: list[ProviderMessage] | None = None,
 ) -> ProviderResult:
     """Run one provider and never raise provider failures to the caller."""
 
@@ -100,7 +106,15 @@ async def execute_provider(
     try:
         async with asyncio.timeout(settings.api_timeout + 5):
             response = await provider.generate(
-                ProviderRequest(message=message, model=model)
+                ProviderRequest(
+                    message=message,
+                    model=model,
+                    system=system,
+                    history=history or [],
+                    max_output_tokens=(
+                        settings.provider_max_output_tokens
+                    ),
+                )
             )
 
         if not isinstance(response, ProviderResponse):
@@ -171,11 +185,20 @@ async def execute_providers(
     message: str,
     *,
     model: str | None = None,
+    system: str | None = None,
+    history_by_provider: dict[str, list[ProviderMessage]] | None = None,
 ) -> list[ProviderResult]:
     """Run providers concurrently while preserving request order."""
 
+    histories = history_by_provider or {}
     tasks = [
-        execute_provider(name, message, model=model)
+        execute_provider(
+            name,
+            message,
+            model=model,
+            system=system,
+            history=histories.get(name, []),
+        )
         for name in provider_names
     ]
 

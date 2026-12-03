@@ -19,6 +19,8 @@ from app.db.models import (
     User,
     UserPreference,
 )
+from app.providers.models import ProviderMessage
+from app.providers.registry import registry
 from app.schemas.conversation import (
     ConversationCreate,
     ConversationDetail,
@@ -32,7 +34,11 @@ from app.schemas.conversation import (
     SendMessageResponse,
     WorkspaceModule,
 )
-from app.services.modules import build_prompt
+from app.services.conversation_context import (
+    RETRY_OF_USER_MESSAGE,
+    build_provider_history,
+)
+from app.services.modules import build_system_prompt
 from app.services.orchestration import execute_providers
 from app.services.usage import (
     ensure_quota,
@@ -104,6 +110,16 @@ async def message_count(
 
 
 def to_message_public(message: Message) -> MessagePublic:
+    metadata = message.extra
+
+    if not isinstance(metadata, dict):
+        metadata = {}
+
+    retry_of = metadata.get(RETRY_OF_USER_MESSAGE)
+
+    if not isinstance(retry_of, str):
+        retry_of = None
+
     return MessagePublic(
         id=message.id,
         role=cast(str, message.role),
@@ -118,6 +134,7 @@ def to_message_public(message: Message) -> MessagePublic:
         output_tokens=message.output_tokens,
         cost_usd=message.cost_usd,
         request_group=message.request_group,
+        retry_of=retry_of,
         created_at=message.created_at,
     )
 
@@ -322,9 +339,16 @@ async def _store_assistant_results(
     conversation: Conversation,
     results: list[ProviderResult],
     request_group: str,
+    *,
+    retry_of: str | None = None,
 ) -> None:
     for result in results:
         usage = result.usage
+        metadata = (
+            {RETRY_OF_USER_MESSAGE: retry_of}
+            if retry_of is not None
+            else {}
+        )
 
         message = Message(
             conversation_id=conversation.id,
@@ -342,6 +366,7 @@ async def _store_assistant_results(
             output_tokens=usage.output_tokens if usage else None,
             cost_usd=usage.cost_usd if usage else None,
             request_group=request_group,
+            extra=metadata,
         )
 
         db.add(message)
@@ -358,6 +383,47 @@ async def _history_enabled(
     return preference.store_history if preference else True
 
 
+async def _conversation_messages(
+    db: AsyncSession,
+    conversation_id: str,
+    *,
+    before: Message | None = None,
+) -> list[Message]:
+    """Load stored messages in stable order, optionally before one message."""
+
+    result = await db.execute(
+        select(Message)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at, Message.id)
+    )
+    messages = list(result.scalars().all())
+
+    if before is None:
+        return messages
+
+    for index, message in enumerate(messages):
+        if message.id == before.id:
+            return messages[:index]
+
+    return messages
+
+
+def _registered_provider_count() -> int:
+    return len(registry.list_providers())
+
+
+def _history_by_provider(
+    messages: list[Message],
+    provider_ids: list[str],
+) -> dict[str, list[ProviderMessage]]:
+    """Build separate, bounded history for every selected provider."""
+
+    return {
+        provider_id: build_provider_history(messages, provider_id)
+        for provider_id in provider_ids
+    }
+
+
 async def send_message(
     db: AsyncSession,
     user: User,
@@ -371,6 +437,7 @@ async def send_message(
     if (
         conversation.module in {"chat", "arena"}
         and len(payload.provider_ids) < 2
+        and _registered_provider_count() >= 2
     ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -394,13 +461,18 @@ async def send_message(
     )
 
     request_group = uuid.uuid4().hex
-
-    prompt = build_prompt(
-        cast(WorkspaceModule, conversation.module),
-        payload.message,
-    )
-
     store_history = await _history_enabled(db, user)
+    system = build_system_prompt(
+        cast(WorkspaceModule, conversation.module),
+    )
+    history_by_provider = {}
+
+    if store_history:
+        history_by_provider = _history_by_provider(
+            await _conversation_messages(db, conversation.id),
+            payload.provider_ids,
+        )
+
     user_message = Message(
         id=uuid.uuid4().hex,
         conversation_id=conversation.id,
@@ -417,8 +489,10 @@ async def send_message(
     try:
         results = await execute_providers(
             payload.provider_ids,
-            prompt,
+            payload.message,
             model=payload.model,
+            system=system,
+            history_by_provider=history_by_provider,
         )
     except Exception:
         await release_spend(db, user, reservation)
@@ -517,16 +591,29 @@ async def retry_message(
         model=payload.model,
     )
 
-    prompt = build_prompt(
+    store_history = await _history_enabled(db, user)
+    system = build_system_prompt(
         cast(WorkspaceModule, conversation.module),
-        source_message.content,
     )
+    history_by_provider = {}
+
+    if store_history:
+        history_by_provider = _history_by_provider(
+            await _conversation_messages(
+                db,
+                conversation.id,
+                before=source_message,
+            ),
+            provider_ids,
+        )
 
     try:
         results = await execute_providers(
             provider_ids,
-            prompt,
+            source_message.content,
             model=payload.model,
+            system=system,
+            history_by_provider=history_by_provider,
         )
     except Exception:
         await release_spend(db, user, reservation)
@@ -534,12 +621,13 @@ async def retry_message(
 
     request_group = uuid.uuid4().hex
 
-    if await _history_enabled(db, user):
+    if store_history:
         await _store_assistant_results(
             db,
             conversation,
             results,
             request_group,
+            retry_of=source_message.id,
         )
 
     await settle_spend(
