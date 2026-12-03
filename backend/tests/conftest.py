@@ -28,6 +28,10 @@ os.environ["BOOTSTRAP_ADMIN_EMAIL"] = "admin@example.com"
 os.environ["BOOTSTRAP_ADMIN_PASSWORD"] = "AdminPassword123"
 os.environ["BOOTSTRAP_ADMIN_DATE_OF_BIRTH"] = "1990-01-01"
 
+# Keep provider tests isolated from local .env credentials.
+os.environ["AI_UNIVERSE_OPENAI_ENABLED"] = "false"
+os.environ["AI_UNIVERSE_OPENAI_API_KEY"] = ""
+
 from app.main import app  # noqa: E402
 
 
