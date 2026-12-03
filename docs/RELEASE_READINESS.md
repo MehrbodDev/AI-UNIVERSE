@@ -17,7 +17,7 @@ validation is incomplete. Internal developer testing is appropriate.
 
 ## Evidence reviewed
 
-- Full backend suite: **555 passed, 1 skipped**, 1 upstream Starlette deprecation warning
+- Full backend suite: **569 passed, 1 skipped**, 1 upstream Starlette deprecation warning
 - Frontend: `npm ci`, TypeScript, ESLint, production build passed
 - Browser E2E: **6 Playwright Chromium tests passed**
 - Alembic: upgrade → downgrade → re-upgrade passed on SQLite; final revision

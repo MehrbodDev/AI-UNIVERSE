@@ -33,7 +33,9 @@ and orchestration tests plus new coverage for:
 - real Redis atomic login/quota integration in CI
 - Docker image build and Compose startup in CI
 
-All provider tests use mocks; no paid API call is required.
+All provider tests use mocks; no paid API call is required. Gemini, Anthropic, and
+OpenAI-compatible chat-completions adapters are covered with mocked HTTP
+transports; no live provider credentials are used.
 
 ## PostgreSQL
 

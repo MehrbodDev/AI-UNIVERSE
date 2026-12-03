@@ -72,7 +72,8 @@ controlled agent tasks.
 | Government-grade age assurance | Not implemented | Requires an approved vendor/legal review; registration is self-declared |
 | Production public registration | Blocked | Startup validation rejects it until email delivery and approved age assurance exist |
 | OpenAI live verification | Requires credentials | Adapter/factory/tests exist; live calls need an authorized key |
-| 10 external providers | Planned | Official API, licensing, regional, and age review not complete |
+| Copilot | Planned | No supported official API integration implemented |
+| Gemini, Claude, DeepSeek, Grok, Qwen, Kimi, Mistral, GLM, Perplexity | Adapters implemented | Mock-tested only; live verification and authorization pending |
 | Browser E2E suite | Implemented | 6 Chromium journeys; deeper coverage remains |
 | MFA, WAF, edge rate limits | Not implemented | Production hardening backlog |
 | Localized UI | Preference stored only | No translations yet |
@@ -169,9 +170,13 @@ npm run build
 | --- | --- | --- |
 | Mock | Implemented | Registered |
 | OpenAI | Adapter + factory implemented | Registered only with valid config |
-| Gemini, Grok, Copilot, DeepSeek, Qwen, Claude, GLM, Kimi, Mistral, Perplexity | Planned | Not implemented |
+| Gemini | Adapter + factory implemented | Registered only with valid config; live verification pending |
+| Claude | Adapter + factory implemented | Registered only with valid config; live verification pending |
+| DeepSeek, Grok, Qwen, Kimi, Mistral, GLM, Perplexity | OpenAI-compatible adapters + factory implemented | Registered only with valid config; live verification pending |
+| Copilot | Planned | No supported official integration implemented |
 
-A provider appearing in the catalog is not evidence that it is connected.
+Adapters are covered by mocked HTTP tests. No live external provider call was
+made. A provider appearing in the catalog is not evidence that it is connected.
 
 ## Configuration
 
@@ -248,7 +253,7 @@ registration until email delivery and approved age assurance are configured.
 
 Latest verified in this repository:
 
-- Backend: **555 tests passed, 1 skipped** (`python -m pytest -q`), dependency check clean.
+- Backend: **569 tests passed, 1 skipped** (`python -m pytest -q`), dependency check clean.
 - Migrations: all three upgrade, downgrade, and re-upgrade on SQLite and PostgreSQL.
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
 - End-to-end: **6 Playwright Chromium tests passed**.

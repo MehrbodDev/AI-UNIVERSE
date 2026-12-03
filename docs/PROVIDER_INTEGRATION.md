@@ -5,11 +5,34 @@
 | Provider | Code | Runtime |
 | --- | --- | --- |
 | Mock | Implemented | Registered in all environments |
-| OpenAI | Adapter + factory implemented | Registered only when enabled and configured |
-| Other 10 catalog providers | Planned | Not implemented |
+| OpenAI | Responses API adapter + factory | Registered only when enabled and configured |
+| Gemini | `generateContent` adapter + factory | Registered only when enabled and configured |
+| Claude | Messages API adapter + factory | Registered only when enabled and configured |
+| DeepSeek, Grok, Qwen, Kimi, Mistral, GLM, Perplexity | OpenAI-compatible chat-completions adapters + factory | Registered only when enabled and configured |
+| Copilot | Planned | No supported official API integration implemented |
 
-The catalog is metadata, not a claim of availability. The API reports
-`catalog_status`, `lifecycle_status`, `registered`, and `available` separately.
+All external adapters are tested with mocked HTTP transports. **No live external
+provider request has been validated.** The catalog is metadata, not a claim of
+availability. The API reports `catalog_status`, `lifecycle_status`, `registered`,
+and `available` separately.
+
+## Default endpoints/models
+
+These defaults are configurable with the per-provider environment variables and
+must be checked against official documentation before activation.
+
+| Provider ID | Default base URL | Default model |
+| --- | --- | --- |
+| `openai` | `https://api.openai.com/v1` | `gpt-4.1-mini` |
+| `gemini` | `https://generativelanguage.googleapis.com/v1beta` | `gemini-2.5-flash` |
+| `claude` | `https://api.anthropic.com/v1` | `claude-sonnet-4-5` |
+| `deepseek` | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| `grok` | `https://api.x.ai/v1` | `grok-4` |
+| `qwen` | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
+| `kimi` | `https://api.moonshot.ai/v1` | `kimi-k2` |
+| `mistral` | `https://api.mistral.ai/v1` | `mistral-large-latest` |
+| `glm` | `https://api.z.ai/api/paas/v4` | `glm-4.5` |
+| `perplexity` | `https://api.perplexity.ai` | `sonar-pro` |
 
 ## OpenAI configuration
 
@@ -21,10 +44,9 @@ AI_UNIVERSE_OPENAI_TIMEOUT=30
 AI_UNIVERSE_OPENAI_BASE_URL=https://api.openai.com/v1
 ```
 
-At startup the backend registers OpenAI only when the configuration is enabled,
-an API key exists, and the shared secure HTTP client is available. Registration
-failures are logged and the provider remains unavailable. The frontend never
-receives the key.
+At startup the backend registers every enabled provider with an API key and the
+shared secure HTTP client available. Registration failures are logged and the
+provider remains unavailable. The frontend never receives keys.
 
 The adapter uses the official Responses API with `store: false`, validates the
 response structure, extracts token usage when reported, and maps HTTP errors to

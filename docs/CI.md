@@ -50,7 +50,7 @@ All jobs passed:
 
 ## Local evidence
 
-- 555 backend tests passed, 1 skipped (real Redis was unavailable locally).
+- 569 backend tests passed, 1 skipped (real Redis was unavailable locally).
 - `uv pip check`: 70 packages compatible.
 - Frontend typecheck, lint, production build passed.
 - 6 Playwright Chromium tests passed locally.
