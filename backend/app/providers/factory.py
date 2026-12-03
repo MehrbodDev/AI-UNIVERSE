@@ -185,8 +185,11 @@ class ProviderFactory:
             settings,
             http_client,
         )
-        assert settings.api_key is not None
-        assert http_client is not None
+        if settings.api_key is None:
+            raise ValueError("Provider API key is required.")
+
+        if http_client is None:
+            raise ValueError("Shared HTTP client is required.")
 
         adapter = OpenAIAdapter(
             api_key=settings.api_key.get_secret_value(),
@@ -208,8 +211,11 @@ class ProviderFactory:
             settings,
             http_client,
         )
-        assert settings.api_key is not None
-        assert http_client is not None
+        if settings.api_key is None:
+            raise ValueError("Provider API key is required.")
+
+        if http_client is None:
+            raise ValueError("Shared HTTP client is required.")
 
         adapter = GeminiAdapter(
             api_key=settings.api_key.get_secret_value(),
@@ -234,8 +240,11 @@ class ProviderFactory:
             settings,
             http_client,
         )
-        assert settings.api_key is not None
-        assert http_client is not None
+        if settings.api_key is None:
+            raise ValueError("Provider API key is required.")
+
+        if http_client is None:
+            raise ValueError("Shared HTTP client is required.")
 
         adapter = AnthropicAdapter(
             api_key=settings.api_key.get_secret_value(),
@@ -263,8 +272,11 @@ class ProviderFactory:
             settings,
             http_client,
         )
-        assert settings.api_key is not None
-        assert http_client is not None
+        if settings.api_key is None:
+            raise ValueError("Provider API key is required.")
+
+        if http_client is None:
+            raise ValueError("Shared HTTP client is required.")
 
         default_base_url, default_model = OPENAI_COMPATIBLE_DEFAULTS[
             provider_id
