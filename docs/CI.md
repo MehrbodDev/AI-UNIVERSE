@@ -37,10 +37,10 @@ The workflow is active. Current results are visible on the draft pull request:
 - Actions: https://github.com/MehrbodDev/AI-UNIVERSE/actions
 - PR checks: https://github.com/MehrbodDev/AI-UNIVERSE/pull/2/checks
 
-A verified run on `7d529f0` completed all six jobs successfully: Backend tests,
-Frontend checks, Browser end-to-end, PostgreSQL integration, Redis integration,
-and Docker build and Compose. Every new commit must trigger and pass a fresh run;
-older run links are not evidence for a later HEAD.
+A full validation run on 2026-12-04 completed all six jobs successfully:
+Backend tests, Frontend checks, Browser end-to-end, PostgreSQL integration,
+Redis integration, and Docker build and Compose. Every new commit must trigger
+and pass a fresh run; use the PR checks link for the current HEAD.
 
 ## Local evidence
 
