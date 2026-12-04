@@ -10,6 +10,7 @@ import type {
   AdminInvitationList,
   AdminUsage,
   AdminUser,
+  SystemInfo,
 } from "@/lib/types";
 
 export default function AdminPage() {
@@ -17,6 +18,7 @@ export default function AdminPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [invitations, setInvitations] = useState<AdminInvitation[]>([]);
   const [usage, setUsage] = useState<AdminUsage | null>(null);
+  const [system, setSystem] = useState<SystemInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -30,7 +32,8 @@ export default function AdminPage() {
     setError("");
 
     try {
-      const [userData, invitationData, usageData] = await Promise.all([
+      const [userData, invitationData, usageData, systemData] =
+        await Promise.all([
         apiFetch<{ users: AdminUser[]; total: number }>(
           "/admin/users?limit=200",
         ),
@@ -38,10 +41,12 @@ export default function AdminPage() {
           "/admin/invitations?limit=200",
         ),
         apiFetch<AdminUsage>("/admin/usage"),
+        apiFetch<SystemInfo>("/system/info"),
       ]);
       setUsers(userData.users);
       setInvitations(invitationData.invitations);
       setUsage(usageData);
+      setSystem(systemData);
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -187,8 +192,9 @@ export default function AdminPage() {
           <section className="rounded-2xl border border-white/[0.07] bg-[#101727] p-5">
             <h2 className="font-semibold">Invite a beta user</h2>
             <p className="mt-1 text-xs text-slate-500">
-              Public registration is disabled; invitations are the controlled
-              access path.
+              {system?.registration_enabled
+                ? "Public registration is enabled; invitations can still pre-approve users."
+                : "Public registration is disabled; invitations are the controlled access path."}
             </p>
 
             <form onSubmit={createInvitation} className="mt-4 space-y-3">
@@ -283,24 +289,36 @@ export default function AdminPage() {
                     <div className="flex gap-2">
                       <button
                         type="button"
+                        disabled={adminUser.email === user?.email}
+                        title={
+                          adminUser.email === user?.email
+                            ? "You cannot disable your own account."
+                            : undefined
+                        }
                         onClick={() =>
                           void updateUser(adminUser, {
                             is_active: !adminUser.is_active,
                           })
                         }
-                        className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300"
+                        className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {adminUser.is_active ? "Disable" : "Enable"}
                       </button>
                       <button
                         type="button"
+                        disabled={adminUser.email === user?.email}
+                        title={
+                          adminUser.email === user?.email
+                            ? "You cannot remove your own administrator access."
+                            : undefined
+                        }
                         onClick={() =>
                           void updateUser(adminUser, {
                             role:
                               adminUser.role === "admin" ? "user" : "admin",
                           })
                         }
-                        className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300"
+                        className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {adminUser.role === "admin" ? "Demote" : "Promote"}
                       </button>

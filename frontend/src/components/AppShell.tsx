@@ -55,7 +55,7 @@ function SignInRequired() {
             href="/register"
             className="rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/5"
           >
-            Create account
+            Registration
           </Link>
         </div>
       </div>

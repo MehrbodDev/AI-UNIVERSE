@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/AppShell";
 import { Icon } from "@/components/Icon";
+import { isProviderReady } from "@/components/ProviderSelector";
 import { apiFetch } from "@/lib/api";
 import type {
   Agent,
@@ -36,7 +37,11 @@ const templates = [
 ];
 
 export default function AgentsPage() {
-  const { providers } = useProviders();
+  const {
+    providers,
+    loading: providersLoading,
+    error: providersError,
+  } = useProviders();
   const [agents, setAgents] = useState<Agent[]>([]);
   const [runs, setRuns] = useState<ConversationListResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -55,6 +60,9 @@ export default function AgentsPage() {
   const [historyDetail, setHistoryDetail] =
     useState<ConversationDetail | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const readyProviders = providers.filter(isProviderReady);
+  const isReadyProvider = (providerId: string) =>
+    readyProviders.some((provider) => provider.id === providerId);
 
   async function loadAgents() {
     setLoading(true);
@@ -81,6 +89,21 @@ export default function AgentsPage() {
   useEffect(() => {
     void loadAgents();
   }, []);
+
+  useEffect(() => {
+    if (!isReadyProvider(form.provider_id)) {
+      const mock = readyProviders.find(
+        (provider) => provider.id === "mock",
+      );
+
+      setForm((current) => ({
+        ...current,
+        provider_id: mock?.id ?? readyProviders[0]?.id ?? "",
+      }));
+    }
+    // isReadyProvider is derived from readyProviders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readyProviders, form.provider_id]);
 
   async function createAgent(event: React.FormEvent) {
     event.preventDefault();
@@ -228,6 +251,7 @@ export default function AgentsPage() {
             <form onSubmit={createAgent} className="mt-4 space-y-3">
               <input
                 required
+                aria-label="Agent name"
                 maxLength={120}
                 value={form.name}
                 onChange={(event) =>
@@ -237,6 +261,7 @@ export default function AgentsPage() {
                 className="w-full rounded-xl border border-white/10 bg-[#0b1020] px-3 py-2 text-sm outline-none focus:border-blue-400"
               />
               <input
+                aria-label="Agent description"
                 maxLength={500}
                 value={form.description}
                 onChange={(event) =>
@@ -246,6 +271,7 @@ export default function AgentsPage() {
                 className="w-full rounded-xl border border-white/10 bg-[#0b1020] px-3 py-2 text-sm outline-none focus:border-blue-400"
               />
               <textarea
+                aria-label="Agent instructions"
                 maxLength={4000}
                 rows={4}
                 value={form.instructions}
@@ -255,14 +281,25 @@ export default function AgentsPage() {
                 placeholder="Instructions and boundaries"
                 className="w-full resize-none rounded-xl border border-white/10 bg-[#0b1020] px-3 py-2 text-sm outline-none focus:border-blue-400"
               />
+              {providersError && (
+                <p role="alert" className="text-xs text-red-300">
+                  {providersError}
+                </p>
+              )}
+
               <select
+                aria-label="Agent provider"
                 value={form.provider_id}
                 onChange={(event) =>
                   setForm({ ...form, provider_id: event.target.value })
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#0b1020] px-3 py-2 text-xs text-slate-200"
+                disabled={providersLoading || readyProviders.length === 0}
+                className="w-full rounded-xl border border-white/10 bg-[#0b1020] px-3 py-2 text-xs text-slate-200 disabled:opacity-40"
               >
-                {providers.map((provider) => (
+                {readyProviders.length === 0 && (
+                  <option value="">No provider available</option>
+                )}
+                {readyProviders.map((provider) => (
                   <option key={provider.id} value={provider.id}>
                     {provider.name} · {provider.lifecycle_status}
                   </option>
@@ -270,7 +307,12 @@ export default function AgentsPage() {
               </select>
               <button
                 type="submit"
-                disabled={creating}
+                disabled={
+                  creating ||
+                  !form.provider_id ||
+                  readyProviders.length === 0 ||
+                  providersLoading
+                }
                 className="w-full rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:opacity-40"
               >
                 {creating ? "Creating..." : "Create agent"}
@@ -355,6 +397,8 @@ export default function AgentsPage() {
                         </span>
                         <span className="text-[10px] text-slate-500">
                           {agent.provider_id}
+                          {!isReadyProvider(agent.provider_id) &&
+                            " · provider unavailable"}
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-slate-500">
@@ -399,12 +443,13 @@ export default function AgentsPage() {
                     </div>
                   </div>
 
-                  <p className="mt-3 whitespace-pre-wrap text-[11px] leading-6 text-slate-500">
+                  <p className="mt-3 whitespace-pre-wrap break-words text-[11px] leading-6 text-slate-500">
                     {agent.instructions || "No custom instructions."}
                   </p>
 
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                     <input
+                      aria-label={`Task for ${agent.name}`}
                       value={taskDrafts[agent.id] ?? ""}
                       onChange={(event) =>
                         setTaskDrafts((current) => ({
@@ -414,7 +459,10 @@ export default function AgentsPage() {
                       }
                       placeholder="Task for this agent..."
                       maxLength={10000}
-                      disabled={!agent.enabled}
+                      disabled={
+                        !agent.enabled ||
+                        !isReadyProvider(agent.provider_id)
+                      }
                       className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b1020] px-3 py-2 text-xs outline-none focus:border-blue-400 disabled:opacity-40"
                     />
                     <button
@@ -422,6 +470,7 @@ export default function AgentsPage() {
                       onClick={() => void runAgent(agent)}
                       disabled={
                         !agent.enabled ||
+                        !isReadyProvider(agent.provider_id) ||
                         runningId !== null ||
                         !(taskDrafts[agent.id] ?? "").trim()
                       }
@@ -441,7 +490,7 @@ export default function AgentsPage() {
                 Latest run · {runResult.agent.name} ·{" "}
                 {runResult.result.provider}
               </p>
-              <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-200">
+              <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">
                 {runResult.result.status === "success"
                   ? runResult.result.reply
                   : runResult.result.error?.message}
@@ -474,7 +523,7 @@ export default function AgentsPage() {
                     <p className="text-[10px] uppercase tracking-wider text-slate-500">
                       {message.role} · {message.provider ?? "system"}
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-xs leading-6 text-slate-300">
+                    <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-6 text-slate-300">
                       {message.content ||
                         message.error_message ||
                         "(empty)"}

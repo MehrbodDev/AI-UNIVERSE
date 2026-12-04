@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from urllib.parse import urlsplit
 
 from app.config.settings import AppSettings, settings
@@ -14,7 +15,7 @@ def validate_production_settings(
 
     current = config or settings
 
-    if current.environment != "production":
+    if current.environment in {"development", "testing"}:
         return
 
     problems: list[str] = []
@@ -61,6 +62,35 @@ def validate_production_settings(
     if not current.redis_url:
         problems.append(
             "REDIS_URL is required for shared throttling"
+        )
+
+    if not current.database_url.startswith("postgresql+asyncpg://"):
+        problems.append(
+            "DATABASE_URL must use PostgreSQL outside development/testing"
+        )
+
+    if current.session_cookie_name == current.csrf_cookie_name:
+        problems.append("Session and CSRF cookie names must be distinct")
+
+    if any(host == "*" for host in current.trusted_hosts):
+        problems.append("TRUSTED_HOSTS cannot contain a bare wildcard")
+
+    if not (current.smtp_ssl or current.smtp_starttls):
+        problems.append(
+            "SMTP_SSL or SMTP_STARTTLS must be enabled for token delivery"
+        )
+
+    if (
+        os.getenv("BOOTSTRAP_ADMIN_PASSWORD")
+        == "ChangeThisAdminPassword123"
+    ):
+        problems.append(
+            "BOOTSTRAP_ADMIN_PASSWORD must not use the example value"
+        )
+
+    if not current.trusted_hosts:
+        problems.append(
+            "TRUSTED_HOSTS is required to reject unexpected Host headers"
         )
 
     if urlsplit(current.app_base_url).scheme != "https":

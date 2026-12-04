@@ -24,13 +24,15 @@ controlled agent tasks.
   tokens, password reset tokens, role-based access control. Login requires a
   verified email; registration does not create a session.
 - Provider-independent email delivery with disabled, console, and SMTP
-  transports; verification, reset, and invitation emails; fake-transport tests.
+  transports; verification, reset, and invitation emails; fake-transport tests;
+  production requires TLS-enabled SMTP.
 - Controlled-beta invitations: admin-created, hashed, expiring, single-use,
   email-delivered, revocable; invite acceptance creates a verified account.
 - Admin API and UI for invitations, users, and usage.
-- CSRF protection, Redis-backed login/password-reset/verification throttling,
-  request-size limits, security headers, request correlation IDs, sanitized
-  validation/error responses, and fail-closed production configuration checks.
+- CSRF protection, Redis-backed login/password-reset/verification/registration
+  throttling, request-size limits, trusted-host checks, security headers,
+  request correlation IDs, sanitized validation/error responses, and
+  fail-closed production configuration checks.
 - Server-enforced adult eligibility (18+) for both registration and bootstrap
   administrator creation.
 - Persistent conversations and messages with ownership isolation, search,
@@ -146,7 +148,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://127.0.0.1:3000`.
 
 ```dotenv
 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010/api/v1
@@ -254,7 +256,7 @@ registration until email delivery and approved age assurance are configured.
 
 Latest verified in this repository:
 
-- Backend: **581 tests passed, 1 skipped** (`python -m pytest -q`), dependency check clean.
+- Backend: **602 tests passed, 1 skipped** (`python -m pytest -q`), dependency check clean.
 - Migrations: all three upgrade, downgrade, and re-upgrade on SQLite and PostgreSQL.
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
 - End-to-end: **6 Playwright Chromium tests passed**.

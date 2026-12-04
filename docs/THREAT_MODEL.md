@@ -55,9 +55,9 @@
 | Repudiation | Missing security audit trail | Audit events cover login success/failure/throttle/unverified and admin actions; tokens/bodies excluded | Mitigated |
 | Information disclosure | Cross-user conversation/document access | Ownership filters on all services; tests | Mitigated |
 | Information disclosure | Secret leakage to browser/logs | Secrets backend-only; sanitized errors; no body logging | Mitigated |
-| Denial of service | Unlimited login/reset/provider abuse | Redis-backed atomic login and quota counters; spend reservations | Mitigated in production configuration |
+| Denial of service | Unlimited login/reset/provider abuse | Redis-backed atomic login/quota counters, registration and email throttles, bounded Redis timeouts | Mitigated in production configuration |
 | Denial of service | Oversized upload/request | 2 MB body limit, 1 MB document limit | Mitigated |
-| Elevation of privilege | User reaches admin routes | `require_admin`; self-demotion guard | Mitigated |
+| Elevation of privilege | User reaches admin routes | `require_admin`; self-demotion, last-admin, and session-revocation guards | Mitigated |
 | Elevation of privilege | Unauthenticated legacy chat use | Legacy endpoints disabled outside development and rejected in production config | Fixed in branch |
 | SSRF | Provider URL points to internal network | HTTPS validation, DNS/IP validation, global-address enforcement, no redirects | Mitigated |
 | Supply chain | Malicious dependency | Pinned dependencies; `pip-audit`; `npm audit` | No known advisories at audit time |
@@ -77,7 +77,8 @@
 - Using an agent as an unrestricted shell/tool executor
 - SSRF through provider base URLs or redirects
 - Leaking provider keys in API responses, logs, or frontend bundles
-- Running production with insecure cookies, missing Redis, or public registration
+- Running production with insecure cookies, missing Redis, public registration,
+  plaintext SMTP, SQLite, wildcard trusted hosts, or an unrecognized `APP_ENV`
 
 ## Assumptions and limits
 

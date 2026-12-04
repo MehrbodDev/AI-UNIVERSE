@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { Icon } from "@/components/Icon";
+import { apiFetch } from "@/lib/api";
+import type { SystemInfo } from "@/lib/types";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,6 +16,15 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [registrationEnabled, setRegistrationEnabled] = useState<
+    boolean | null
+  >(null);
+
+  useEffect(() => {
+    apiFetch<SystemInfo>("/system/info")
+      .then((info) => setRegistrationEnabled(info.registration_enabled))
+      .catch(() => setRegistrationEnabled(null));
+  }, []);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -125,12 +136,19 @@ export default function LoginPage() {
             <Link href="/forgot-password" className="hover:text-slate-300">
               Forgot password?
             </Link>
-            <span>
-              No account?{" "}
-              <Link href="/register" className="text-blue-300 hover:underline">
-                Create one
-              </Link>
-            </span>
+            {registrationEnabled === true ? (
+              <span>
+                No account?{" "}
+                <Link
+                  href="/register"
+                  className="text-blue-300 hover:underline"
+                >
+                  Create one
+                </Link>
+              </span>
+            ) : (
+              <span>Invitation-only onboarding</span>
+            )}
           </div>
         </div>
 

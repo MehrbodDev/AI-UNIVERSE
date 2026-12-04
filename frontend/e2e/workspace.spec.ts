@@ -8,7 +8,8 @@ function uniqueEmail(prefix: string): string {
 
 async function register(page: Page, email: string) {
   await page.goto("/register");
-
+  await page.locator('input[type="email"]').waitFor({ state: "visible" });
+  await page.waitForTimeout(250);
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[autocomplete="nickname"]').fill("E2E User");
   await page.locator('input[type="date"]').fill("2000-01-01");
@@ -18,7 +19,7 @@ async function register(page: Page, email: string) {
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(
-    page.getByText(`Account created for ${email}.`),
+    page.getByText(`If ${email} was not already registered`),
   ).toBeVisible();
 
   const tokenText = await page.locator("code").first().textContent();
@@ -40,10 +41,12 @@ async function login(
   accountPassword: string = password,
 ) {
   await page.goto("/login");
+  await page.locator('input[type="password"]').waitFor({ state: "visible" });
+  await page.waitForTimeout(250);
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(accountPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL("http://127.0.0.1:3000/");
+  await expect(page).toHaveURL(/\/$/);
 }
 
 test("registration is server-enforced and grants a private dashboard", async ({
@@ -81,11 +84,19 @@ test("a conversation is created, compared, and persists after reload", async ({
     page.getByText("Hello! This is the AI UNIVERSE Mock Provider."),
   ).toBeVisible();
 
+  await composer.fill("Second browser turn");
+  await sendButton.click();
+  await expect(page.getByText("Earlier user messages:")).toBeVisible();
+  await expect(
+    page.getByText("Earlier user messages:"),
+  ).toContainText("Hello from the browser test");
+
   await page.reload();
 
   await expect(
-    page.getByText("Hello! This is the AI UNIVERSE Mock Provider."),
+    page.getByText("Hello! This is the AI UNIVERSE Mock Provider.").first(),
   ).toBeVisible();
+  await expect(page.getByText("Earlier user messages:")).toBeVisible();
   await expect(
     page
       .locator("p")
@@ -124,15 +135,17 @@ test("account deletion removes access and invalidates the credentials", async ({
     .getByRole("button", { name: "Permanently delete account" })
     .click();
 
-  await expect(page).toHaveURL("http://127.0.0.1:3000/register");
+  await expect(page).toHaveURL(/\/login$/);
 
   await page.goto("/login");
+  await page.locator('input[type="password"]').waitFor({ state: "visible" });
+  await page.waitForTimeout(250);
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page.getByText("Invalid email or password.")).toBeVisible();
-  await expect(page).toHaveURL("http://127.0.0.1:3000/login");
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("knowledge base and agents use real backend workflows", async ({

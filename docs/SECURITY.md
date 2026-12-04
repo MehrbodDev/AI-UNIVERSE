@@ -17,9 +17,11 @@
   onboarding path while public registration is disabled.
 - Verification/reset tokens are hashed at rest, expire, are single-use, and
   resending invalidates older unused verification tokens.
-- Redis-backed login, password-reset request/completion, and verification-resend
-  throttling with IP and account/token keys. Production startup fails closed
-  without `REDIS_URL`.
+- Redis-backed login, registration, invitation, verification, password-reset
+  request/completion, and verification-resend throttling with IP and
+  account/token keys. Production startup fails closed without `REDIS_URL`.
+- Redis connect/read timeouts; Redis outages return a sanitized 503 instead of
+  hanging, and readiness checks the shared throttle backend.
 - Atomic Redis counters for login attempts and per-minute/daily request quotas,
   shared across workers.
 - Audit events for login success/failure/throttle/unverified, logout, password
@@ -27,8 +29,12 @@
   changes; tokens and passwords are never written to audit metadata.
 - Adult eligibility enforced on the server during registration and bootstrap
   administrator creation, including future/invalid date rejection.
-- Fail-closed production checks for secure cookies, no dev tokens, no public
-  registration, disabled debug, HTTPS app/CORS origins, and migrations.
+- Admin deactivation/demotion revokes active sessions; the last active
+  administrator cannot be removed.
+- Fail-closed production checks for a recognized environment, secure cookies,
+  distinct cookie names, no dev tokens, no public registration, disabled debug,
+  HTTPS app/CORS origins, non-empty non-wildcard trusted hosts, PostgreSQL,
+  TLS-enabled SMTP, and migrations.
 - Spend accounting uses explicit `cost_known` flags, conservative reservations,
   and blocks external requests when costs are unknown or pricing metadata is
   missing.

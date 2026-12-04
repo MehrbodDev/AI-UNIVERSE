@@ -179,3 +179,19 @@ def test_agents_are_isolated_per_user(client, account, register_user):
     register_user()
 
     assert client.get("/api/v1/agents").json()["total"] == 0
+
+
+def test_knowledge_rejects_unregistered_provider(client, account):
+    _upload(client, account.csrf)
+
+    response = client.post(
+        "/api/v1/knowledge/ask",
+        json={
+            "question": "Who answers this?",
+            "provider_id": "openai",
+        },
+        headers={"X-CSRF-Token": account.csrf},
+    )
+
+    assert response.status_code == 400
+    assert "not registered" in response.json()["detail"]

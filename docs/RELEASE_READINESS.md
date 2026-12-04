@@ -1,6 +1,6 @@
 # AI UNIVERSE Release Readiness
 
-**Date:** 2026-12-03
+**Date:** 2026-12-04
 **Branch:** `agent/complete-ai-universe`
 **Pull request:** draft [#2](https://github.com/MehrbodDev/AI-UNIVERSE/pull/2)
 **Base:** `main`
@@ -16,10 +16,12 @@ production infrastructure, and legal/license review remain unresolved.
 
 ## Evidence reviewed
 
-- Full backend suite: **581 passed, 1 skipped**, 1 upstream Starlette
+- Full backend suite: **602 passed, 1 skipped**, 1 upstream Starlette
   deprecation warning.
 - Frontend: TypeScript, ESLint, and production build passed.
-- Browser E2E: **6 Playwright Chromium journeys passed locally and in CI**.
+- Browser E2E: **6 Playwright Chromium journeys passed in CI** and in an earlier
+  local run. The current host is memory-constrained and intermittently stalls
+  Chromium requests, so the final E2E proof must come from CI.
 - Alembic: upgrade → downgrade → re-upgrade passed on SQLite and PostgreSQL.
 - Dependency audits: `pip-audit` no known vulnerabilities; `npm audit` 0.
 - Bandit and Ruff: no findings.
@@ -47,11 +49,14 @@ production infrastructure, and legal/license review remain unresolved.
 | --- | --- |
 | Backend tests pass | PASS (local) |
 | Frontend typecheck/lint/build pass | PASS (local) |
-| Browser E2E pass | PASS (local + CI) |
+| Browser E2E pass | PASS in CI; local host intermittently resource-blocked |
 | Migrations upgrade/downgrade/re-upgrade | PASS (SQLite + PostgreSQL) |
 | Controlled invitation workflow | PASS (local + browser) |
 | Real Redis/PostgreSQL/Docker validated | PASS (CI services/Compose) |
 | Conversation context isolation and bounded history | PASS (automated tests) |
+| Unregistered-provider and arbitrary-model rejection | PASS (automated tests) |
+| Production environment/config fail-closed validation | PASS (automated tests) |
+| Redis outage readiness and 503 handling | PASS (automated tests) |
 | SMTP delivery validated to real mailboxes | BLOCKED |
 | Independently verified adult eligibility | BLOCKED |
 | Live provider verification | BLOCKED |
@@ -71,10 +76,12 @@ deployed. Those are mandatory before inviting external beta users.
 
 ## Security audit
 
-See `docs/SECURITY_AUDIT.md`. The highest open items are unvalidated SMTP
-delivery, self-declared age assurance, and the non-absolute spend cap. Legacy
-unauthenticated chat, login/quota races, registration enumeration, audit gaps,
-cookie hardening, and session activity persistence have regression-tested fixes.
+See `docs/SECURITY_AUDIT.md`. The highest open items are unvalidated real SMTP
+delivery, self-declared age assurance, and the non-absolute spend cap. Environment
+normalization, provider/model gating, registration enumeration, Redis outage
+handling, pre-billing failure accounting, retention, concurrent reply
+association, trusted-host validation, and admin session revocation now have
+regression-tested fixes.
 
 ## Exact path to move forward
 

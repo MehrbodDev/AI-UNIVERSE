@@ -32,6 +32,7 @@ EXPOSE_DEV_TOKENS=false
 REDIS_URL=redis://your-redis:6379/0
 CORS_ORIGINS=https://your-frontend.example
 APP_BASE_URL=https://your-frontend.example
+TRUSTED_HOSTS=app.example.com,api.example.com
 EMAIL_BACKEND=smtp
 EMAIL_FROM=no-reply@your-domain.example
 SMTP_HOST=smtp.your-provider.example
@@ -44,9 +45,12 @@ SMTP_TIMEOUT=10
 EMAIL_MAX_RETRIES=2
 ```
 
-Production startup validates these settings and refuses to run with insecure
-cookies, dev tokens, public registration, debug mode, missing Redis, missing
-SMTP, auto-created schema, or non-HTTPS app/CORS origins.
+`APP_ENV` must be exactly `development`, `testing`, `staging`, or `production`
+(after trimming and case normalization). Staging and production receive the same
+fail-closed checks. Production also requires PostgreSQL, distinct `__Host-`
+cookies, non-empty non-wildcard trusted hosts, TLS-enabled SMTP, no public
+registration, no dev tokens, no debug mode, and migrations instead of schema
+auto-creation.
 
 Email verification is mandatory before login. Email delivery supports
 `EMAIL_BACKEND=smtp` with configurable SMTP host/port/TLS/credentials and retry
@@ -86,11 +90,18 @@ npm run start
 `docker-compose.yml` and Dockerfiles are validated in CI: both images build and
 the full Compose stack starts with backend, frontend, and Redis; health,
 readiness, and frontend availability are checked before teardown. The local
-environment used for this audit had no Docker/Podman runtime.
+environment used for this audit has no Docker/Podman runtime.
 
-The compose file uses SQLite on a named volume, a Redis service for shared
-throttling, and runs migrations at container start; for production use
-PostgreSQL and a separate migration job.
+The backend image entrypoint runs `alembic upgrade head` unless
+`RUN_MIGRATIONS=false`. Compose therefore starts against the current schema. For
+multi-replica production deployments, disable automatic migrations and run them
+as a separate release job. Uvicorn trust for proxy headers is controlled with
+`FORWARDED_ALLOW_IPS`; set it to the reverse proxy address, not a broad public
+range.
+
+The compose file uses SQLite on a named volume and a Redis service for shared
+throttling. For production use PostgreSQL, TLS termination, a separate migration
+job, and the required `TRUSTED_HOSTS` allowlist.
 
 ## Operational checklist
 

@@ -83,6 +83,35 @@ function parseErrorPayload(
       };
     }
 
+    if (Array.isArray(record.detail)) {
+      const messages = record.detail
+        .map((item) => {
+          if (typeof item !== "object" || item === null) {
+            return null;
+          }
+
+          const entry = item as Record<string, unknown>;
+          const location = Array.isArray(entry.loc)
+            ? entry.loc
+                .filter((part) => typeof part === "string")
+                .join(".")
+            : "";
+          const message =
+            typeof entry.msg === "string" ? entry.msg : "Invalid value";
+
+          return location ? `${location}: ${message}` : message;
+        })
+        .filter((message): message is string => Boolean(message));
+
+      if (messages.length > 0) {
+        return {
+          message: messages.join("; "),
+          code: "validation_failed",
+          details: record.detail,
+        };
+      }
+    }
+
     if (typeof record.detail === "string") {
       return {
         message: record.detail,
@@ -129,6 +158,14 @@ export async function apiFetch<T>(
   });
 
   const requestId = response.headers.get("x-request-id");
+
+  if (
+    response.status === 401 &&
+    typeof window !== "undefined" &&
+    !path.startsWith("/auth/login")
+  ) {
+    window.dispatchEvent(new Event("aiu:unauthorized"));
+  }
 
   if (!response.ok) {
     let payload: unknown = null;

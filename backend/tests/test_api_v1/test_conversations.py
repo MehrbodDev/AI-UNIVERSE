@@ -1,6 +1,15 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+
+
+SECONDARY_PROVIDER_ID = "test-secondary"
+
+
+@pytest.fixture(autouse=True)
+def _registered_secondary_provider(secondary_provider):
+    return secondary_provider
 
 
 def _create(
@@ -8,7 +17,7 @@ def _create(
     csrf,
     *,
     module="chat",
-    providers=("mock", "openai"),
+    providers=("mock", SECONDARY_PROVIDER_ID),
 ):
     response = client.post(
         "/api/v1/conversations",
@@ -29,7 +38,7 @@ def _send(
     conversation_id,
     message="Hello",
     *,
-    providers=("mock", "openai"),
+    providers=("mock", SECONDARY_PROVIDER_ID),
 ):
     return client.post(
         f"/api/v1/conversations/{conversation_id}/messages",
@@ -53,12 +62,8 @@ def test_conversation_is_persisted_with_independent_results(
     assert len(payload["results"]) == 2
     assert payload["results"][0]["provider"] == "mock"
     assert payload["results"][0]["status"] == "success"
-    assert payload["results"][1]["status"] == "error"
-    assert payload["results"][1]["error"]["code"] in {
-        "provider_not_registered",
-        "provider_authentication_failed",
-        "provider_connection_failed",
-    }
+    assert payload["results"][1]["provider"] == SECONDARY_PROVIDER_ID
+    assert payload["results"][1]["status"] == "success"
 
     detail = client.get(
         f"/api/v1/conversations/{conversation['id']}"
@@ -76,7 +81,7 @@ def test_conversation_is_persisted_with_independent_results(
     assert usage["requests_today"] >= 2
     assert {item["provider"] for item in usage["providers"]} >= {
         "mock",
-        "openai",
+        SECONDARY_PROVIDER_ID,
     }
 
 
@@ -104,10 +109,15 @@ def test_chat_requires_two_providers_when_two_are_registered(
     assert response.status_code == 400
 
 
-def test_chat_can_use_one_provider_when_only_one_is_registered(
+def test_chat_can_use_one_provider_when_only_one_is_reported_available(
     client,
     account,
+    monkeypatch,
 ):
+    monkeypatch.setattr(
+        "app.services.conversations._registered_provider_count",
+        lambda: 1,
+    )
     conversation = _create(
         client,
         account.csrf,
@@ -427,3 +437,50 @@ def test_conversation_context_ownership_is_enforced_for_send(
     )
 
     assert response.status_code == 404
+
+
+def test_unregistered_provider_cannot_be_selected(client, account):
+    response = client.post(
+        "/api/v1/conversations",
+        json={
+            "module": "chat",
+            "provider_ids": ["mock", "openai"],
+        },
+        headers={"X-CSRF-Token": account.csrf},
+    )
+
+    assert response.status_code == 400
+    assert "not registered" in response.json()["detail"]
+
+
+def test_unregistered_provider_cannot_be_sent_to(client, account):
+    conversation = _create(client, account.csrf)
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={
+            "message": "Unavailable provider",
+            "provider_ids": ["mock", "openai"],
+        },
+        headers={"X-CSRF-Token": account.csrf},
+    )
+
+    assert response.status_code == 400
+    assert "not registered" in response.json()["detail"]
+
+
+def test_arbitrary_model_override_is_rejected(client, account):
+    conversation = _create(client, account.csrf)
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={
+            "message": "Model override",
+            "provider_ids": ["mock"],
+            "model": "unconfigured-model",
+        },
+        headers={"X-CSRF-Token": account.csrf},
+    )
+
+    assert response.status_code == 400
+    assert "model is not configured" in response.json()["detail"]

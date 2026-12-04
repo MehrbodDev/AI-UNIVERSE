@@ -4,13 +4,13 @@ from __future__ import annotations
 
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import AuthContext, require_admin, require_csrf
 from app.config.settings import settings
 from app.db.base import utcnow
-from app.db.models import UsageRecord, User
+from app.db.models import AuthSession, UsageRecord, User
 from app.db.session import get_db
 from app.schemas.admin import (
     AdminUsageSummary,
@@ -105,10 +105,37 @@ async def update_user(
         )
 
     changes = payload.model_dump(exclude_unset=True)
+    next_role = changes.get("role", user.role)
+    next_active = changes.get("is_active", user.is_active)
+
+    if user.role == "admin" and (
+        next_role != "admin" or next_active is False
+    ):
+        active_admins = await db.scalar(
+            select(func.count())
+            .select_from(User)
+            .where(User.role == "admin", User.is_active.is_(True))
+        ) or 0
+
+        if active_admins <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="At least one active administrator is required.",
+            )
 
     for field, value in changes.items():
         if value is not None:
             setattr(user, field, value)
+
+    if next_role != "admin" or next_active is False:
+        await db.execute(
+            update(AuthSession)
+            .where(
+                AuthSession.user_id == user.id,
+                AuthSession.revoked_at.is_(None),
+            )
+            .values(revoked_at=utcnow())
+        )
 
     accounts.audit(
         db,

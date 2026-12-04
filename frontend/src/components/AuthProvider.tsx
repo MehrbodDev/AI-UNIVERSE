@@ -60,6 +60,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   useEffect(() => {
+    const clearSession = () => setUser(null);
+
+    window.addEventListener("aiu:unauthorized", clearSession);
+
+    return () => {
+      window.removeEventListener("aiu:unauthorized", clearSession);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!user) {
       return;
     }
@@ -72,8 +82,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
+        const prefersDark = window.matchMedia(
+          "(prefers-color-scheme: dark)",
+        ).matches;
         document.documentElement.style.colorScheme =
-          preferences.theme === "light" ? "light" : "dark";
+          preferences.theme === "system"
+            ? prefersDark
+              ? "dark"
+              : "light"
+            : preferences.theme === "light"
+              ? "light"
+              : "dark";
         document.documentElement.style.scrollBehavior =
           preferences.reduce_motion ? "auto" : "smooth";
       })
@@ -112,8 +131,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       await apiFetch("/auth/logout", { method: "POST" });
-    } finally {
       setUser(null);
+    } catch {
+      // Keep local auth state when the server did not confirm logout.
     }
   }, []);
 

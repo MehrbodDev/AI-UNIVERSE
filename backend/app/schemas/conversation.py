@@ -209,6 +209,15 @@ class RetryMessageRequest(BaseModel):
 
         return _normalize_provider_ids(value)
 
+    @field_validator("model")
+    @classmethod
+    def normalize_model(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+
+        normalized = value.strip()
+        return normalized or None
+
 
 class SendMessageResponse(BaseModel):
     user_message: MessagePublic

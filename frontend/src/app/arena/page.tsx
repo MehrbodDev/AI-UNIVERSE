@@ -14,7 +14,7 @@ export default function ArenaPage() {
         title="New comparison"
         subtitle="The same prompt is sent to multiple providers. Rankings are never invented."
         emptyTitle="Run a side-by-side comparison"
-        emptyDescription="Choose two to five providers and send one prompt. Timing and token usage are shown only when actually measured."
+        emptyDescription="Choose the available providers and send one prompt. Timing and token usage are shown only when actually measured."
         placeholder="Prompt every selected provider with the same message..."
         minProviders={2}
       />

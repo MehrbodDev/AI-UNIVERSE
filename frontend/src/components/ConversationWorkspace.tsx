@@ -230,6 +230,11 @@ export function ConversationWorkspace({
     readyProviders.length === 0
       ? minProviders
       : Math.min(minProviders, readyProviders.length);
+  const readyProviderIds = useMemo(
+    () => new Set(readyProviders.map((provider) => provider.id)),
+    [readyProviders],
+  );
+  const readyProviderKey = [...readyProviderIds].sort().join(",");
 
   useEffect(() => {
     if (providers.length === 0) {
@@ -290,6 +295,16 @@ export function ConversationWorkspace({
   }, [loadConversations]);
 
   useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get(
+      "conversation",
+    );
+
+    if (requested) {
+      setActiveId(requested);
+    }
+  }, []);
+
+  useEffect(() => {
     if (activeId === null && conversations.length > 0) {
       setActiveId(conversations[0].id);
     }
@@ -312,7 +327,9 @@ export function ConversationWorkspace({
 
         if (!controller.signal.aborted) {
           setDetail(data);
-          const stored = data.provider_ids ?? [];
+          const stored = (data.provider_ids ?? []).filter((providerId) =>
+            readyProviderIds.has(providerId),
+          );
 
           if (stored.length > 0) {
             setSelected(stored);
@@ -336,7 +353,7 @@ export function ConversationWorkspace({
     void loadDetail();
 
     return () => controller.abort();
-  }, [activeId]);
+  }, [activeId, readyProviderKey, readyProviderIds]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -380,6 +397,14 @@ export function ConversationWorkspace({
       return;
     }
 
+    if (selected.some((providerId) => !readyProviderIds.has(providerId))) {
+      setSelected((current) =>
+        current.filter((providerId) => readyProviderIds.has(providerId)),
+      );
+      setNotice("Remove unavailable providers before sending.");
+      return;
+    }
+
     if (selected.length < requiredProviders) {
       setNotice(
         `Select at least ${requiredProviders} available provider(s).`,
@@ -390,15 +415,16 @@ export function ConversationWorkspace({
     setSending(true);
     setNotice("");
 
-    try {
-      let conversationId = activeId;
+    let conversationId = activeId;
+    let sent: SendMessageResponse;
 
+    try {
       if (conversationId === null) {
         const created = await createConversation();
         conversationId = created.id;
       }
 
-      const sent = await apiFetch<SendMessageResponse>(
+      sent = await apiFetch<SendMessageResponse>(
         `/conversations/${conversationId}/messages`,
         {
           method: "POST",
@@ -408,31 +434,7 @@ export function ConversationWorkspace({
           }),
         },
       );
-
-      const updated = await apiFetch<ConversationDetail>(
-        `/conversations/${conversationId}`,
-      );
-
-      if (updated.messages.length > 0) {
-        setDetail(updated);
-      } else {
-        setDetail({
-          ...updated,
-          messages: [
-            sent.user_message,
-            ...sent.results.map((result, index) =>
-              transientResultMessage(
-                result,
-                sent.request_group,
-                index,
-              ),
-            ),
-          ],
-        });
-      }
-
       setInput("");
-      await loadConversations();
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
         setNotice(error.message);
@@ -443,13 +445,52 @@ export function ConversationWorkspace({
             : "Unable to send the message.",
         );
       }
-    } finally {
       setSending(false);
+      return;
     }
+
+    const fallbackDetail: ConversationDetail = {
+      ...sent.conversation,
+      messages: [
+        ...(detail?.messages ?? []),
+        sent.user_message,
+        ...sent.results.map((result, index) =>
+          transientResultMessage(
+            result,
+            sent.request_group,
+            index,
+          ),
+        ),
+      ],
+    };
+
+    try {
+      const updated = await apiFetch<ConversationDetail>(
+        `/conversations/${conversationId}`,
+      );
+
+      setDetail(updated.messages.length > 0 ? updated : fallbackDetail);
+    } catch {
+      setDetail(fallbackDetail);
+      setNotice(
+        "The message was sent, but the latest history could not be refreshed.",
+      );
+    }
+
+    await loadConversations();
+    setSending(false);
   }
 
   async function handleRetry(userMessageId: string) {
     if (!activeId) {
+      return;
+    }
+
+    if (selected.some((providerId) => !readyProviderIds.has(providerId))) {
+      setSelected((current) =>
+        current.filter((providerId) => readyProviderIds.has(providerId)),
+      );
+      setNotice("Remove unavailable providers before retrying.");
       return;
     }
 
@@ -464,18 +505,27 @@ export function ConversationWorkspace({
           body: JSON.stringify({ provider_ids: selected }),
         },
       );
-      const updated = await apiFetch<ConversationDetail>(
-        `/conversations/${activeId}`,
-      );
-      setDetail(updated);
-      await loadConversations();
     } catch (error) {
       setNotice(
         error instanceof Error ? error.message : "Retry failed.",
       );
-    } finally {
       setSending(false);
+      return;
     }
+
+    try {
+      const updated = await apiFetch<ConversationDetail>(
+        `/conversations/${activeId}`,
+      );
+      setDetail(updated);
+    } catch {
+      setNotice(
+        "Retry completed, but the latest history could not be refreshed.",
+      );
+    }
+
+    await loadConversations();
+    setSending(false);
   }
 
   async function saveTitle() {
@@ -522,9 +572,14 @@ export function ConversationWorkspace({
     }
 
     try {
-      await apiFetch(`/conversations/${activeId}`, {
+      const deletedId = activeId;
+
+      await apiFetch(`/conversations/${deletedId}`, {
         method: "DELETE",
       });
+      setConversations((current) =>
+        current.filter((conversation) => conversation.id !== deletedId),
+      );
       setActiveId(null);
       setDetail(null);
       setConfirmDelete(false);
@@ -730,18 +785,22 @@ export function ConversationWorkspace({
             )}
           </div>
 
-          {selectedUnavailable.length > 0 && (
-            <div className="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-2 text-[10px] leading-5 text-amber-200">
-              Not ready:{" "}
-              {selectedUnavailable
-                .map(
-                  (provider) =>
-                    `${provider.name} (${provider.reason})`,
-                )
-                .join(" · ")}
-            </div>
-          )}
         </details>
+
+        {selectedUnavailable.length > 0 && (
+          <div
+            role="alert"
+            className="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-2 text-[10px] leading-5 text-amber-200"
+          >
+            Not ready:{" "}
+            {selectedUnavailable
+              .map(
+                (provider) =>
+                  `${provider.name} (${provider.reason})`,
+              )
+              .join(" · ")}
+          </div>
+        )}
 
         <div className="mt-4 min-h-[35vh] space-y-5">
           {detailLoading && (
@@ -772,7 +831,7 @@ export function ConversationWorkspace({
                     <p className="mb-1 text-[9px] font-semibold uppercase tracking-wider text-blue-100/70">
                       You
                     </p>
-                    <p className="whitespace-pre-wrap text-sm leading-7">
+                    <p className="whitespace-pre-wrap break-words text-sm leading-7">
                       {group.user.content}
                     </p>
                   </div>

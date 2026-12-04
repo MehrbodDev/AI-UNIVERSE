@@ -26,18 +26,23 @@ database.
 1. The browser sends `POST /api/v1/conversations/{id}/messages` with cookies.
 2. `get_current_auth` resolves the opaque session cookie and user.
 3. `require_csrf` validates the double-submit token against the session.
-4. `ensure_quota` checks per-minute and daily limits.
-5. `reserve_spend` locks the monthly budget and reserves configured per-request
+4. Selected provider IDs and any model override are checked against the runtime
+   registry; unavailable providers and arbitrary models are rejected.
+5. `ensure_quota` checks per-minute and daily limits.
+6. `reserve_spend` locks the monthly budget and reserves configured per-request
    amounts; it rejects missing pricing/unknown costs instead of bypassing limits.
-6. The backend builds a bounded, provider-specific history from stored user
+7. The backend builds a bounded, provider-specific history from stored user
    turns and that provider's prior successful replies, then applies the module
    system prompt and calls `execute_providers`.
-7. Each provider runs concurrently with independent history and failures are
+8. Each provider runs concurrently with independent history and failures are
    isolated.
-8. `settle_spend` records usage and settles or conservatively consumes the
-   reservation; unknown external costs are flagged, never counted as zero.
-9. User and assistant messages are written in the same commit when history is
-   enabled. Content is not stored or reused as context when history is disabled.
+9. `settle_spend` records usage and settles or conservatively consumes the
+   reservation; definitive pre-billing failures are non-billable, while unknown
+   external costs are flagged and never counted as zero.
+10. User and assistant messages are written in the same commit when history is
+    enabled. Every assistant row records the user turn it answers so concurrent
+    sends remain correctly associated. Content is not stored or reused as
+    context when history is disabled.
 
 ## Persistence model
 

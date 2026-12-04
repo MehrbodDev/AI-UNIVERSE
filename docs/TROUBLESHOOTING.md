@@ -55,12 +55,17 @@ not returned to the browser.
 ## Frontend cannot reach the backend
 
 Set `NEXT_PUBLIC_API_BASE_URL` before building the frontend. The value is
-inlined at build time. Confirm CORS origins include the frontend origin.
+inlined at build time. Confirm CORS origins include the frontend origin. For
+cookie-based sessions, use the same hostname for frontend and API during local
+development (for example `127.0.0.1` for both); a `localhost` page calling a
+`127.0.0.1` API is cross-site and will not send the `SameSite=Lax` session cookie.
 
 ## Redis is required in production
 
 Set `REDIS_URL` and run a shared Redis instance. Production startup fails
-without it; development and tests use an in-memory throttle.
+without it; development and tests use an in-memory throttle. Redis timeouts
+return a sanitized 503, and `/api/v1/system/ready` reports `redis: error` when the
+shared throttle backend is unavailable.
 
 ## Login says email verification required
 

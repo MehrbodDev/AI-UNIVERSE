@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,10 +42,12 @@ async def health():
 
 @router.get("/ready")
 async def ready(
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ):
     checks = {
         "database": "ok",
+        "redis": "ok",
         "registry": "ok",
     }
     healthy = True
@@ -56,8 +58,20 @@ async def ready(
         checks["database"] = "error"
         healthy = False
 
+    throttle = getattr(request.app.state, "throttle", None)
+
+    try:
+        if throttle is None:
+            raise RuntimeError("Throttle backend is not initialized.")
+
+        await throttle.ping()
+    except Exception:
+        checks["redis"] = "error"
+        healthy = False
+
     if not registry.list_providers():
         checks["registry"] = "empty"
+        healthy = False
 
     return JSONResponse(
         status_code=(

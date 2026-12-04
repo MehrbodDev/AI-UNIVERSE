@@ -8,8 +8,9 @@ python -m pytest
 python -m pip check
 ```
 
-The suite covers the original provider, lifecycle, transport, network security,
-and orchestration tests plus new coverage for:
+Current local result: **602 passed, 1 skipped**. The suite covers the original
+provider, lifecycle, transport, network security, and orchestration tests plus
+new coverage for:
 
 - registration, age policy (including bootstrap), password policy, login throttling
 - registration email verification, login-before-verification rejection,
@@ -22,6 +23,11 @@ and orchestration tests plus new coverage for:
 - persistent conversations, retries, ownership isolation
 - multi-turn provider context, retry context boundaries, provider-specific
   history, bounded history windows, and history opt-out
+- unregistered-provider and arbitrary-model rejection
+- strict environment names, PostgreSQL requirement, trusted hosts, TLS SMTP,
+  distinct cookie names, and the example bootstrap-password guard
+- Redis outage readiness, pre-billing provider failure accounting, retention
+  purging, and concurrent reply correlation
 - history opt-out and usage accounting
 - spend reservations, unknown-cost blocking, concurrent budget checks
 - knowledge upload/search/ask, file validation, usage accounting
@@ -71,9 +77,10 @@ after reload, logout/login, account deletion, knowledge upload/ask, agent
 configuration/run, admin invitation onboarding, Arena usage, preference
 persistence, and account session display.
 
-The suite passed locally after installing the host Chromium dependencies and in
-CI. A host that lacks Chromium shared libraries or fonts must install the
-Playwright system dependencies before repeating the run.
+The suite passed in CI. This host previously passed locally after installing
+Chromium dependencies, but is now memory-constrained and intermittently stalls
+browser requests; that is an environment limitation. CI remains the authoritative
+browser run.
 
 ```bash
 cd frontend
@@ -81,10 +88,14 @@ npx playwright install --with-deps chromium
 E2E_BACKEND_PYTHON=python npm run test:e2e
 ```
 
+Use `E2E_FRONTEND_PORT`/`E2E_BACKEND_PORT` if the defaults are occupied, and
+start the servers yourself with `E2E_REUSE_SERVERS=true` when debugging locally.
+CI uses the defaults and fresh servers.
+
 The Playwright config starts the backend with a temporary SQLite database,
 `EXPOSE_DEV_TOKENS=true` for the verification flow, and starts the Next.js
-development server automatically. Latest local result: **6 passed**; CI
-has also passed the same suite.
+development server automatically. CI result: **6 passed**. See PR checks for
+the current commit.
 
 CI also builds both Docker images and starts the full Compose stack (backend,
 frontend, Redis), then verifies health, readiness, and frontend availability.

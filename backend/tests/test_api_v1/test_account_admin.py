@@ -47,7 +47,7 @@ def test_profile_update_and_sessions(client, account):
 def test_account_export_and_deletion(client, account):
     client.post(
         "/api/v1/conversations",
-        json={"module": "chat", "provider_ids": ["mock", "openai"]},
+        json={"module": "chat", "provider_ids": ["mock"]},
         headers={"X-CSRF-Token": account.csrf},
     )
 

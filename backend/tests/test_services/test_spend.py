@@ -228,3 +228,30 @@ async def test_configured_limit_requires_reserve_metadata(monkeypatch):
             assert "reserve_usd" in error.value.detail
     finally:
         registry.unregister(provider.provider_name)
+
+
+def test_prebilling_provider_failures_are_not_unknown_costs():
+    from app.schemas.conversation import ProviderResult, ResultError
+    from app.services.usage import _result_cost
+
+    for code in (
+        "provider_not_registered",
+        "provider_authentication_failed",
+        "provider_rate_limit",
+        "provider_connection_failed",
+    ):
+        result = ProviderResult(
+            provider="external-test",
+            status="error",
+            error=ResultError(code=code, message="safe"),
+        )
+
+        assert _result_cost(result) == 0.0
+
+    timeout = ProviderResult(
+        provider="external-test",
+        status="error",
+        error=ResultError(code="provider_timeout", message="safe"),
+    )
+
+    assert _result_cost(timeout) is None

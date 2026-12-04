@@ -10,6 +10,7 @@ from app.db.models import Message
 from app.providers.models import ProviderMessage
 
 
+REPLY_TO_USER_MESSAGE = "reply_to_user_message_id"
 RETRY_OF_USER_MESSAGE = "retry_of_user_message_id"
 
 
@@ -125,10 +126,15 @@ def build_provider_history(
         metadata = message.extra
 
         if isinstance(metadata, dict):
-            candidate = metadata.get(RETRY_OF_USER_MESSAGE)
+            for key in (
+                REPLY_TO_USER_MESSAGE,
+                RETRY_OF_USER_MESSAGE,
+            ):
+                candidate = metadata.get(key)
 
-            if isinstance(candidate, str):
-                owner_id = candidate
+                if isinstance(candidate, str):
+                    owner_id = candidate
+                    break
 
         turn = turns_by_user_id.get(owner_id) if owner_id else None
 

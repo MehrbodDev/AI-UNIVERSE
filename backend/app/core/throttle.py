@@ -13,6 +13,7 @@ from typing import Protocol
 
 from fastapi import HTTPException, Request, status
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from app.config.settings import AppSettings, settings
 
@@ -43,7 +44,17 @@ class Throttle(Protocol):
         amount: int,
     ) -> bool: ...
 
+    async def ping(self) -> bool: ...
+
     async def aclose(self) -> None: ...
+
+
+def _throttle_unavailable() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Shared throttling is temporarily unavailable.",
+        headers={"Retry-After": "5"},
+    )
 
 
 def _rate_limited(retry_after: int, detail: str) -> HTTPException:
@@ -151,6 +162,9 @@ class MemoryThrottle:
             self._buckets[key] = (reset_at, count + amount)
             return True
 
+    async def ping(self) -> bool:
+        return True
+
     async def aclose(self) -> None:
         return None
 
@@ -185,41 +199,61 @@ class RedisThrottle:
     def _key(key: str) -> str:
         return f"aiu:throttle:{key}"
 
-    async def check_login(self, key: str) -> None:
-        redis_key = self._key(f"login:{key}")
-        count = int(await self.client.get(redis_key) or 0)
+    async def ping(self) -> bool:
+        try:
+            await self.client.ping()
+        except RedisError:
+            raise _throttle_unavailable() from None
 
-        if count >= self.config.login_max_failures:
-            ttl = int(await self.client.ttl(redis_key) or 1)
-            raise _rate_limited(
-                max(1, ttl),
-                "Too many failed sign-in attempts. Try again later.",
-            )
+        return True
+
+    async def check_login(self, key: str) -> None:
+        try:
+            redis_key = self._key(f"login:{key}")
+            count = int(await self.client.get(redis_key) or 0)
+
+            if count >= self.config.login_max_failures:
+                ttl = int(await self.client.ttl(redis_key) or 1)
+                raise _rate_limited(
+                    max(1, ttl),
+                    "Too many failed sign-in attempts. Try again later.",
+                )
+        except RedisError:
+            raise _throttle_unavailable() from None
 
     async def begin_login(self, key: str) -> bool:
-        current = int(
-            await self._consume_amount(
-                keys=[self._key(f"login:{key}")],
-                args=[self.config.login_window_seconds, 1],
+        try:
+            current = int(
+                await self._consume_amount(
+                    keys=[self._key(f"login:{key}")],
+                    args=[self.config.login_window_seconds, 1],
+                )
             )
-        )
+        except RedisError:
+            raise _throttle_unavailable() from None
 
         return current <= self.config.login_max_failures
 
     async def record_login_failure(self, key: str) -> int:
-        redis_key = self._key(f"login:{key}")
-        count = int(await self.client.incr(redis_key))
+        try:
+            redis_key = self._key(f"login:{key}")
+            count = int(await self.client.incr(redis_key))
 
-        if count == 1:
-            await self.client.expire(
-                redis_key,
-                self.config.login_window_seconds,
-            )
+            if count == 1:
+                await self.client.expire(
+                    redis_key,
+                    self.config.login_window_seconds,
+                )
+        except RedisError:
+            raise _throttle_unavailable() from None
 
         return count
 
     async def clear_login(self, key: str) -> None:
-        await self.client.delete(self._key(f"login:{key}"))
+        try:
+            await self.client.delete(self._key(f"login:{key}"))
+        except RedisError:
+            raise _throttle_unavailable() from None
 
     async def consume(
         self,
@@ -246,17 +280,23 @@ class RedisThrottle:
         if amount <= 0:
             return False
 
-        current = int(
-            await self._consume_amount(
-                keys=[self._key(f"request:{key}")],
-                args=[window_seconds, amount],
+        try:
+            current = int(
+                await self._consume_amount(
+                    keys=[self._key(f"request:{key}")],
+                    args=[window_seconds, amount],
+                )
             )
-        )
+        except RedisError:
+            raise _throttle_unavailable() from None
 
         return current <= limit
 
     async def aclose(self) -> None:
-        await self.client.aclose()
+        try:
+            await self.client.aclose()
+        except RedisError:
+            pass
 
 
 async def create_throttle() -> Throttle:
@@ -266,6 +306,10 @@ async def create_throttle() -> Throttle:
         client = Redis.from_url(
             settings.redis_url,
             decode_responses=True,
+            socket_connect_timeout=3,
+            socket_timeout=3,
+            retry_on_timeout=False,
+            health_check_interval=30,
         )
 
         try:
@@ -278,10 +322,11 @@ async def create_throttle() -> Throttle:
 
         return RedisThrottle(client, settings)
 
-    if settings.environment == "production":
+    if settings.environment not in {"development", "testing"}:
         raise RuntimeError(
-            "REDIS_URL is required in production for shared authentication "
-            "throttling. Process-local throttling is not safe across workers."
+            "REDIS_URL is required outside development/testing for shared "
+            "authentication throttling. Process-local throttling is not safe "
+            "across workers."
         )
 
     return MemoryThrottle(settings)

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/AppShell";
 import { Icon } from "@/components/Icon";
+import { isProviderReady } from "@/components/ProviderSelector";
 import { apiFetch } from "@/lib/api";
 import type {
   KnowledgeAskResponse,
@@ -13,9 +14,14 @@ import type {
 import { useProviders } from "@/lib/useProviders";
 
 const MAX_DOCUMENT_BYTES = 1_000_000;
+const MAX_SELECTED_DOCUMENTS = 10;
 
 export default function KnowledgePage() {
-  const { providers } = useProviders();
+  const {
+    providers,
+    loading: providersLoading,
+    error: providersError,
+  } = useProviders();
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -30,6 +36,7 @@ export default function KnowledgePage() {
   const [providerId, setProviderId] = useState("mock");
   const [asking, setAsking] = useState(false);
   const [answer, setAnswer] = useState<KnowledgeAskResponse | null>(null);
+  const readyProviders = providers.filter(isProviderReady);
 
   async function loadDocuments(query = search) {
     setLoading(true);
@@ -61,14 +68,14 @@ export default function KnowledgePage() {
   }, []);
 
   useEffect(() => {
-    if (!providers.some((provider) => provider.id === providerId)) {
-      const mock = providers.find((provider) => provider.id === "mock");
+    if (!readyProviders.some((provider) => provider.id === providerId)) {
+      const mock = readyProviders.find(
+        (provider) => provider.id === "mock",
+      );
 
-      if (mock) {
-        setProviderId(mock.id);
-      }
+      setProviderId(mock?.id ?? readyProviders[0]?.id ?? "");
     }
-  }, [providers, providerId]);
+  }, [readyProviders, providerId]);
 
   async function uploadDocument(event: React.FormEvent) {
     event.preventDefault();
@@ -228,6 +235,7 @@ export default function KnowledgePage() {
               <div className="flex gap-2">
                 <input
                   type="search"
+                  aria-label="Search documents"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search documents"
@@ -242,6 +250,12 @@ export default function KnowledgePage() {
                 </button>
               </div>
             </div>
+
+            <p className="mt-3 text-[10px] text-slate-500">
+              {selectedDocuments.length} of {MAX_SELECTED_DOCUMENTS} documents
+              selected. If none are selected, the most recent documents are
+              used.
+            </p>
 
             <div className="mt-4 space-y-2">
               {loading && (
@@ -271,16 +285,23 @@ export default function KnowledgePage() {
                         <input
                           type="checkbox"
                           checked={selected}
+                          disabled={
+                            !selected &&
+                            selectedDocuments.length >=
+                              MAX_SELECTED_DOCUMENTS
+                          }
                           onChange={() =>
                             setSelectedDocuments((current) =>
                               current.includes(document.id)
                                 ? current.filter(
                                     (item) => item !== document.id,
                                   )
-                                : [...current, document.id],
+                                : current.length >= MAX_SELECTED_DOCUMENTS
+                                  ? current
+                                  : [...current, document.id],
                             )
                           }
-                          className="mt-1"
+                          className="mt-1 disabled:opacity-40"
                         />
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium">
@@ -338,17 +359,29 @@ export default function KnowledgePage() {
               <h2 className="font-semibold">Ask your documents</h2>
             </div>
             <p className="mt-2 text-xs leading-6 text-slate-500">
-              Answers are grounded in the selected documents. Citations point
-              to the excerpts that were actually retrieved.
+              Answers are grounded in the selected documents, or the most
+              recent documents when none are selected. Citations show the
+              excerpts that were actually retrieved.
             </p>
 
             <form onSubmit={askQuestion} className="mt-4 space-y-3">
+              {providersError && (
+                <p role="alert" className="text-xs text-red-300">
+                  {providersError}
+                </p>
+              )}
+
               <select
+                aria-label="Knowledge answer provider"
                 value={providerId}
                 onChange={(event) => setProviderId(event.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#0b1020] px-3 py-2 text-xs text-slate-200"
+                disabled={providersLoading || readyProviders.length === 0}
+                className="w-full rounded-xl border border-white/10 bg-[#0b1020] px-3 py-2 text-xs text-slate-200 disabled:opacity-40"
               >
-                {providers.map((provider) => (
+                {readyProviders.length === 0 && (
+                  <option value="">No provider available</option>
+                )}
+                {readyProviders.map((provider) => (
                   <option key={provider.id} value={provider.id}>
                     {provider.name} · {provider.lifecycle_status}
                   </option>
@@ -356,6 +389,7 @@ export default function KnowledgePage() {
               </select>
 
               <textarea
+                aria-label="Question for selected documents"
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
                 rows={3}
@@ -366,7 +400,13 @@ export default function KnowledgePage() {
 
               <button
                 type="submit"
-                disabled={asking || !question.trim()}
+                disabled={
+                  asking ||
+                  !question.trim() ||
+                  !providerId ||
+                  readyProviders.length === 0 ||
+                  providersLoading
+                }
                 className="w-full rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:opacity-40"
               >
                 {asking ? "Retrieving..." : "Ask documents"}
@@ -379,7 +419,7 @@ export default function KnowledgePage() {
               <p className="text-[10px] uppercase tracking-wider text-emerald-300">
                 Answer · {answer.provider} · {answer.model}
               </p>
-              <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-200">
+              <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">
                 {answer.answer}
               </p>
 

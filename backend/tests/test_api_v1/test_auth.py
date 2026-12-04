@@ -650,14 +650,20 @@ def test_oversized_body_is_rejected(client):
     assert response.status_code == 413
 
 
-def test_daily_quota_is_enforced(client, account, monkeypatch):
+def test_daily_quota_is_enforced(
+    client,
+    account,
+    monkeypatch,
+    secondary_provider,
+):
     monkeypatch.setattr(settings, "daily_request_quota", 2)
+    provider_id = secondary_provider.provider_name
 
     created = client.post(
         "/api/v1/conversations",
         json={
             "module": "chat",
-            "provider_ids": ["mock", "openai"],
+            "provider_ids": ["mock", provider_id],
         },
         headers={"X-CSRF-Token": account.csrf},
     )
@@ -667,7 +673,7 @@ def test_daily_quota_is_enforced(client, account, monkeypatch):
         f"/api/v1/conversations/{conversation_id}/messages",
         json={
             "message": "Quota test one",
-            "provider_ids": ["mock", "openai"],
+            "provider_ids": ["mock", provider_id],
         },
         headers={"X-CSRF-Token": account.csrf},
     )
@@ -677,7 +683,7 @@ def test_daily_quota_is_enforced(client, account, monkeypatch):
         f"/api/v1/conversations/{conversation_id}/messages",
         json={
             "message": "Quota test two",
-            "provider_ids": ["mock", "openai"],
+            "provider_ids": ["mock", provider_id],
         },
         headers={"X-CSRF-Token": account.csrf},
     )
@@ -690,12 +696,17 @@ def test_per_minute_rate_limit_is_enforced(
     client,
     account,
     monkeypatch,
+    secondary_provider,
 ):
     monkeypatch.setattr(settings, "rate_limit_per_minute", 1)
+    provider_id = secondary_provider.provider_name
 
     created = client.post(
         "/api/v1/conversations",
-        json={"module": "chat", "provider_ids": ["mock", "openai"]},
+        json={
+            "module": "chat",
+            "provider_ids": ["mock", provider_id],
+        },
         headers={"X-CSRF-Token": account.csrf},
     )
     conversation_id = created.json()["id"]
@@ -704,7 +715,7 @@ def test_per_minute_rate_limit_is_enforced(
         f"/api/v1/conversations/{conversation_id}/messages",
         json={
             "message": "Rate limit test",
-            "provider_ids": ["mock", "openai"],
+            "provider_ids": ["mock", provider_id],
         },
         headers={"X-CSRF-Token": account.csrf},
     )
@@ -748,3 +759,28 @@ def test_legacy_endpoints_can_be_disabled(client, monkeypatch):
 
     assert single.status_code == 404
     assert multi.status_code == 404
+
+
+def test_disabled_registration_does_not_reveal_existing_email(
+    client,
+    account,
+    monkeypatch,
+):
+    monkeypatch.setattr(settings, "allow_public_registration", False)
+
+    payload = {
+        "email": account.email,
+        "password": "AnotherStrongPass123",
+        "display_name": "Existing",
+        "date_of_birth": "2000-01-01",
+        "accept_terms": True,
+        "age_attestation": True,
+    }
+    existing = client.post("/api/v1/auth/register", json=payload)
+
+    payload["email"] = "unknown-registration@example.com"
+    unknown = client.post("/api/v1/auth/register", json=payload)
+
+    assert existing.status_code == 403
+    assert unknown.status_code == 403
+    assert existing.json() == unknown.json()

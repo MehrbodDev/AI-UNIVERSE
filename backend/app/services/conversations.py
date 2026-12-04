@@ -35,6 +35,7 @@ from app.schemas.conversation import (
     WorkspaceModule,
 )
 from app.services.conversation_context import (
+    REPLY_TO_USER_MESSAGE,
     RETRY_OF_USER_MESSAGE,
     build_provider_history,
 )
@@ -46,6 +47,25 @@ from app.services.usage import (
     reserve_spend,
     settle_spend,
 )
+
+
+def _require_available_providers(provider_ids: list[str]) -> None:
+    """Reject provider IDs that are not registered in this runtime."""
+
+    missing = sorted(
+        provider_id
+        for provider_id in set(provider_ids)
+        if not registry.has_provider(provider_id)
+    )
+
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "One or more selected providers are not registered or "
+                "available."
+            ),
+        )
 
 
 def _not_found() -> HTTPException:
@@ -77,6 +97,8 @@ async def get_conversation(
     *,
     with_messages: bool = False,
 ) -> Conversation:
+    await purge_expired_conversations(db, user)
+
     statement = select(Conversation).where(
         Conversation.id == conversation_id,
         Conversation.user_id == user.id,
@@ -172,6 +194,7 @@ async def purge_expired_conversations(
             Conversation.updated_at < cutoff,
         )
     )
+    await db.commit()
 
 
 async def list_conversations(
@@ -256,6 +279,8 @@ async def create_conversation(
     user: User,
     payload: ConversationCreate,
 ) -> ConversationSummary:
+    _require_available_providers(payload.provider_ids)
+
     conversation = Conversation(
         user_id=user.id,
         title=payload.title or default_title(payload.module),
@@ -303,6 +328,12 @@ async def update_conversation(
     conversation = await get_conversation(db, user, conversation_id)
     changes = payload.model_dump(exclude_unset=True)
 
+    if (
+        "provider_ids" in changes
+        and changes["provider_ids"] is not None
+    ):
+        _require_available_providers(changes["provider_ids"])
+
     if "title" in changes and changes["title"] is not None:
         conversation.title = changes["title"]
 
@@ -340,15 +371,18 @@ async def _store_assistant_results(
     results: list[ProviderResult],
     request_group: str,
     *,
+    reply_to: str | None = None,
     retry_of: str | None = None,
 ) -> None:
     for result in results:
         usage = result.usage
-        metadata = (
-            {RETRY_OF_USER_MESSAGE: retry_of}
-            if retry_of is not None
-            else {}
-        )
+        metadata: dict[str, str] = {}
+
+        if reply_to is not None:
+            metadata[REPLY_TO_USER_MESSAGE] = reply_to
+
+        if retry_of is not None:
+            metadata[RETRY_OF_USER_MESSAGE] = retry_of
 
         message = Message(
             conversation_id=conversation.id,
@@ -408,6 +442,28 @@ async def _conversation_messages(
     return messages
 
 
+def _require_supported_model(
+    model: str | None,
+    provider_ids: list[str],
+) -> None:
+    """Reject arbitrary client model overrides not configured at runtime."""
+
+    if model is None:
+        return
+
+    for provider_id in provider_ids:
+        provider = registry.get(provider_id)
+
+        if model != provider.model_name:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "The requested model is not configured for the selected "
+                    "provider."
+                ),
+            )
+
+
 def _registered_provider_count() -> int:
     return len(registry.list_providers())
 
@@ -433,6 +489,8 @@ async def send_message(
     throttle: Throttle | None = None,
 ) -> SendMessageResponse:
     conversation = await get_conversation(db, user, conversation_id)
+    _require_available_providers(payload.provider_ids)
+    _require_supported_model(payload.model, payload.provider_ids)
 
     if (
         conversation.module in {"chat", "arena"}
@@ -504,6 +562,7 @@ async def send_message(
             conversation,
             results,
             request_group,
+            reply_to=user_message.id,
         )
 
         if conversation.title in {
@@ -577,6 +636,9 @@ async def retry_message(
             detail="No providers were selected for this conversation.",
         )
 
+    _require_available_providers(provider_ids)
+    _require_supported_model(payload.model, provider_ids)
+
     await ensure_quota(
         db,
         user,
@@ -627,6 +689,7 @@ async def retry_message(
             conversation,
             results,
             request_group,
+            reply_to=source_message.id,
             retry_of=source_message.id,
         )
 

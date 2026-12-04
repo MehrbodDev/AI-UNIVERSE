@@ -75,11 +75,12 @@ class AppSettings(BaseModel):
             "http://127.0.0.1:3000",
         ]
     )
+    trusted_hosts: list[str] = Field(default_factory=list)
 
     allow_public_registration: bool = False
     enable_legacy_api: bool = False
     password_min_length: int = Field(default=12, ge=8, le=256)
-    app_base_url: str = "http://localhost:3000"
+    app_base_url: str = "http://127.0.0.1:3000"
 
     session_cookie_name: str = "aiu_session"
     session_ttl_hours: int = Field(default=168, ge=1, le=720)
@@ -91,6 +92,16 @@ class AppSettings(BaseModel):
     login_window_seconds: int = Field(default=900, ge=30, le=86400)
     password_reset_max_requests: int = Field(default=5, ge=1, le=1000)
     email_resend_max_requests: int = Field(default=5, ge=1, le=1000)
+    registration_ip_max_requests: int = Field(
+        default=20,
+        ge=1,
+        le=10000,
+    )
+    registration_ip_window_seconds: int = Field(
+        default=3600,
+        ge=30,
+        le=86400,
+    )
     throttle_ip_max_requests: int = Field(default=30, ge=1, le=10000)
     throttle_window_seconds: int = Field(default=900, ge=30, le=86400)
 
@@ -132,6 +143,26 @@ class AppSettings(BaseModel):
     smtp_ssl: bool = False
     smtp_timeout: float = Field(default=10.0, gt=0, le=60)
     email_max_retries: int = Field(default=2, ge=1, le=5)
+
+    @field_validator("environment")
+    @classmethod
+    def validate_environment(cls, value: str) -> str:
+        if not isinstance(value, str):
+            raise ValueError("APP_ENV must be a string.")
+
+        normalized = value.strip().lower()
+
+        if normalized not in {
+            "development",
+            "testing",
+            "staging",
+            "production",
+        }:
+            raise ValueError(
+                "APP_ENV must be development, testing, staging, or production."
+            )
+
+        return normalized
 
     @field_validator("database_url")
     @classmethod
@@ -263,6 +294,24 @@ class AppSettings(BaseModel):
 
         return normalized
 
+    @field_validator("trusted_hosts")
+    @classmethod
+    def validate_trusted_hosts(cls, value: list[str]) -> list[str]:
+        normalized: list[str] = []
+
+        for host in value:
+            if not isinstance(host, str) or not host.strip():
+                raise ValueError(
+                    "Trusted hosts must be non-empty strings."
+                )
+
+            candidate = host.strip().lower()
+
+            if candidate not in normalized:
+                normalized.append(candidate)
+
+        return normalized
+
     @field_validator("provider_pricing")
     @classmethod
     def validate_provider_pricing(
@@ -322,10 +371,21 @@ class AppSettings(BaseModel):
 
 
 def load_app_settings() -> AppSettings:
-    environment = os.getenv("APP_ENV", "development")
+    environment = os.getenv("APP_ENV", "development").strip().lower()
 
     default_registration = (
         "true" if environment == "development" else "false"
+    )
+
+    trusted_hosts_env = os.getenv("TRUSTED_HOSTS")
+    trusted_hosts = (
+        [
+            host.strip()
+            for host in trusted_hosts_env.split(",")
+            if host.strip()
+        ]
+        if trusted_hosts_env
+        else []
     )
 
     cors_origins_env = os.getenv("CORS_ORIGINS")
@@ -377,6 +437,7 @@ def load_app_settings() -> AppSettings:
             "AUTO_CREATE_SCHEMA",
         ),
         cors_origins=cors_origins,
+        trusted_hosts=trusted_hosts,
         allow_public_registration=parse_env_bool(
             os.getenv(
                 "ALLOW_PUBLIC_REGISTRATION",
@@ -394,13 +455,13 @@ def load_app_settings() -> AppSettings:
         password_min_length=os.getenv("PASSWORD_MIN_LENGTH", "12"),
         app_base_url=os.getenv(
             "APP_BASE_URL",
-            "http://localhost:3000",
+            "http://127.0.0.1:3000",
         ),
         session_cookie_name=os.getenv(
             "SESSION_COOKIE_NAME",
             (
                 "__Host-aiu_session"
-                if environment == "production"
+                if environment in {"production", "staging"}
                 else "aiu_session"
             ),
         ),
@@ -413,7 +474,7 @@ def load_app_settings() -> AppSettings:
             "CSRF_COOKIE_NAME",
             (
                 "__Host-aiu_csrf"
-                if environment == "production"
+                if environment in {"production", "staging"}
                 else "aiu_csrf"
             ),
         ),
@@ -427,6 +488,14 @@ def load_app_settings() -> AppSettings:
         email_resend_max_requests=os.getenv(
             "EMAIL_RESEND_MAX_REQUESTS",
             "5",
+        ),
+        registration_ip_max_requests=os.getenv(
+            "REGISTRATION_IP_MAX_REQUESTS",
+            "20",
+        ),
+        registration_ip_window_seconds=os.getenv(
+            "REGISTRATION_IP_WINDOW_SECONDS",
+            "3600",
         ),
         throttle_ip_max_requests=os.getenv(
             "THROTTLE_IP_MAX_REQUESTS",

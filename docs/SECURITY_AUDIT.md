@@ -41,6 +41,18 @@ integrations.
 | F-13 | Low | Fixed and verified | Session activity is persisted with a five-minute write interval |
 | F-14 | Informational | Verified | No known dependency advisories; Bandit and Ruff clean |
 | F-15 | High | Fixed and verified | Provider context is owner-scoped, provider-specific, and bounded |
+| F-16 | Critical | Fixed and verified | Unknown `APP_ENV` values bypassed production checks |
+| F-17 | High | Fixed and verified | Production could use plaintext SMTP |
+| F-18 | High | Fixed and verified | Redis failures returned 500 or hung and readiness stayed green |
+| F-19 | High | Fixed and verified | Definitive pre-billing provider failures permanently locked monthly spend |
+| F-20 | Medium | Fixed and verified | Retention delete was never committed |
+| F-21 | Medium | Fixed and verified | Concurrent sends could misassociate provider replies |
+| F-22 | Medium | Fixed and verified | Production accepted SQLite and failed-open host/cookie settings |
+| F-23 | Medium | Fixed and verified | Registration exposed existing emails when registration was disabled |
+| F-24 | Medium | Fixed and verified | Register/verify/invite endpoints lacked IP throttles |
+| F-25 | Medium | Fixed and verified | Admin deactivation did not revoke sessions |
+| F-26 | Medium | Fixed and verified | Docker image started without a migration gate |
+| F-27 | Medium | Fixed and verified | CI did not run lint, static security, or dependency audits |
 
 ## Findings
 
@@ -207,3 +219,95 @@ and size limits.
 
 Do not paste credentials, tokens, or personal data into issues. The repository
 ignores `provider_security_review.txt`; it must never be committed.
+
+## Addendum — 2026-12-04 release-hardening pass
+
+### F-16 — Environment typo bypassed production checks (Critical, fixed)
+
+`APP_ENV` is now normalized and restricted to `development`, `testing`,
+`staging`, or `production`. Any production-like value other than
+development/testing receives the full fail-closed validation, Redis requirement,
+HSTS, and secure-cookie defaults. Tests cover case, whitespace, and invalid
+values.
+
+### F-17 — Plaintext SMTP in production (High, fixed)
+
+Production validation now requires `SMTP_SSL=true` or `SMTP_STARTTLS=true`.
+Token-bearing verification, reset, and invitation mail cannot be sent over an
+unencrypted SMTP connection.
+
+### F-18 — Redis outage handling and readiness (High, fixed)
+
+Redis clients use bounded connect/read timeouts. Redis errors map to a sanitized
+503 with `Retry-After` rather than a generic 500 or an indefinite hang.
+`/api/v1/system/ready` checks the throttle backend, and the Compose health check
+uses readiness instead of liveness.
+
+### F-19 — Pre-billing failures and spend lockout (High, fixed)
+
+Authentication, rate-limit, connection, and unregistered-provider failures are
+treated as definitive non-billable failures. Timeouts and malformed responses
+remain unknown-cost events because the provider may still have billed. Tests
+cover both cases.
+
+### F-20 — Retention delete not committed (Medium, fixed)
+
+Expired-conversation purging now commits and runs before owner-scoped
+conversation reads and sends. A known conversation ID no longer bypasses the
+configured retention period.
+
+### F-21 — Concurrent reply/context association (Medium, fixed)
+
+All assistant messages now store the user message they answer. Context building
+uses this association first, so concurrent sends cannot attach a reply to the
+wrong user turn or duplicate context. Retry metadata remains supported.
+
+### F-22 — Production database and host/cookie validation (Medium, fixed)
+
+Production requires `postgresql+asyncpg://`, rejects `TRUSTED_HOSTS=*`, rejects
+identical session/CSRF cookie names, rejects the example bootstrap password, and
+requires non-empty trusted hosts.
+
+### F-23 — Disabled-registration enumeration (Medium, fixed)
+
+When public registration is disabled, the register route rejects before any
+email lookup or delivery. Existing and unknown addresses receive the same 403
+response.
+
+### F-24 — Registration and verification throttling (Medium, fixed)
+
+Register, invitation acceptance, and email verification now consume a shared
+per-IP throttle before processing. Limits are configurable and tests use a high
+test-only limit.
+
+### F-25 — Admin session revocation (Medium, fixed)
+
+Demoting or deactivating an administrator revokes that user's active sessions
+and a guard prevents removal of the last active administrator.
+
+### F-26 — Docker migration and proxy gate (Medium, fixed)
+
+The backend image entrypoint runs `alembic upgrade head` unless
+`RUN_MIGRATIONS=false`, has a readiness health check, and configures Uvicorn
+proxy-header trust through `FORWARDED_ALLOW_IPS`.
+
+### F-27 — CI static and dependency checks (Medium, fixed)
+
+Backend CI now runs Ruff, Bandit, and `pip-audit`; frontend CI runs a production
+dependency audit. PostgreSQL, Redis, browser, and Docker Compose jobs remain.
+
+### Frontend release fixes
+
+- Registration and login display invite-only/disabled states truthfully.
+- Generic registration response copy no longer claims a duplicate email was
+  newly created.
+- Logout only clears the client session after server confirmation.
+- Knowledge and Agents expose only ready providers and show provider loading or
+  error states.
+- Stored unavailable providers are reconciled before send/retry.
+- Dashboard conversation links open the exact conversation and readiness is
+  shown separately from liveness.
+- Knowledge selection is capped at 10; long text wraps; focus-visible outlines
+  are restored; key placeholder-only controls have accessible names.
+- Send success is no longer reported as failure when the follow-up refresh fails.
+- Conversation deletion no longer reselects the deleted ID.

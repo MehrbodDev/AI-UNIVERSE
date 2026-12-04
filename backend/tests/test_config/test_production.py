@@ -7,6 +7,7 @@ from app.core.production import validate_production_settings
 def production_settings(**overrides) -> AppSettings:
     values = {
         "environment": "production",
+        "database_url": "postgresql+asyncpg://user:pass@db/app",
         "session_cookie_secure": True,
         "auto_create_schema": False,
         "expose_dev_tokens": False,
@@ -20,6 +21,9 @@ def production_settings(**overrides) -> AppSettings:
         "app_base_url": "https://app.example.com",
         "debug": False,
         "cors_origins": ["https://app.example.com"],
+        "trusted_hosts": ["app.example.com"],
+        "smtp_starttls": True,
+        "smtp_ssl": False,
     }
     values.update(overrides)
 
@@ -58,6 +62,19 @@ def test_development_configuration_is_not_restricted():
             ["http://app.example.com"],
             "CORS_ORIGINS",
         ),
+        ("trusted_hosts", [], "TRUSTED_HOSTS"),
+        ("trusted_hosts", ["*"], "TRUSTED_HOSTS"),
+        (
+            "database_url",
+            "sqlite+aiosqlite:///./app.db",
+            "DATABASE_URL",
+        ),
+        (
+            "session_cookie_name",
+            "__Host-aiu_csrf",
+            "cookie names",
+        ),
+        ("smtp_starttls", False, "SMTP_SSL or SMTP_STARTTLS"),
     ],
 )
 def test_insecure_production_configuration_fails(
@@ -69,3 +86,29 @@ def test_insecure_production_configuration_fails(
         validate_production_settings(
             production_settings(**{field: value})
         )
+
+
+def test_default_bootstrap_password_is_rejected(monkeypatch):
+    monkeypatch.setenv(
+        "BOOTSTRAP_ADMIN_PASSWORD",
+        "ChangeThisAdminPassword123",
+    )
+
+    with pytest.raises(RuntimeError, match="BOOTSTRAP_ADMIN_PASSWORD"):
+        validate_production_settings(production_settings())
+
+
+@pytest.mark.parametrize(
+    "environment",
+    ["production", "staging", " Production ", "STAGING"],
+)
+def test_production_like_environment_names_are_normalized(environment):
+    config = AppSettings(environment=environment)
+
+    assert config.environment in {"production", "staging"}
+
+
+@pytest.mark.parametrize("environment", ["prod", "live", ""])
+def test_unknown_environment_names_are_rejected(environment):
+    with pytest.raises(ValueError):
+        AppSettings(environment=environment)

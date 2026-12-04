@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.throttle import Throttle
 from app.db.models import KnowledgeDocument, User
+from app.providers.registry import registry
 from app.schemas.knowledge import (
     Citation,
     DocumentPublic,
@@ -269,6 +270,15 @@ async def ask_documents(
     *,
     throttle: Throttle | None = None,
 ) -> KnowledgeAskResponse:
+    if not registry.has_provider(payload.provider_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Provider '{payload.provider_id}' is not registered and "
+                "cannot answer knowledge questions."
+            ),
+        )
+
     if payload.document_ids:
         result = await db.execute(
             select(KnowledgeDocument).where(

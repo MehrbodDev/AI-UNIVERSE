@@ -15,7 +15,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://127.0.0.1:3000`.
 
 ## Backend connection
 
@@ -70,8 +70,9 @@ backend must allow the frontend origin in `CORS_ORIGINS`.
   Classroom, Code Studio, and Creative Studio.
 - Agent execution and document uploads are functional but intentionally
   tool-free; the frontend never claims server code execution.
-- Provider status is shown honestly from the backend; unavailable providers can
-  still be selected to exercise error isolation.
+- Provider status is shown honestly from the backend. Only registered,
+  available, lifecycle-ready providers can be selected; unavailable and planned
+  providers remain visible but disabled with their reason.
 
 ## Verification
 

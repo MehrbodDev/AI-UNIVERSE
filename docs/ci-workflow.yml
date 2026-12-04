@@ -33,6 +33,12 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Check dependency consistency
         run: python -m pip check
+      - name: Lint
+        run: python -m ruff check app tests scripts --select F
+      - name: Static security analysis
+        run: python -m bandit -q -r app
+      - name: Dependency audit
+        run: python -m pip_audit -r requirements.txt
       - name: Run tests
         run: python -m pytest -q
       - name: Verify migrations apply
@@ -66,6 +72,8 @@ jobs:
         run: npm run lint
       - name: Production build
         run: npm run build
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
 
   e2e:
     name: Browser end-to-end

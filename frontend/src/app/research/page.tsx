@@ -12,7 +12,7 @@ export default function ResearchPage() {
       <ConversationWorkspace
         module="research"
         title="New research session"
-        subtitle="The backend applies research safeguards: no fabricated citations."
+        subtitle="The system prompt instructs the model to avoid fabricated citations."
         emptyTitle="Explore a research question"
         emptyDescription="Organize questions, compare viewpoints, and save sessions. Use the Knowledge Base for document-grounded answers."
         placeholder="Describe the research question..."

@@ -202,7 +202,7 @@ export default function AccountPage() {
       // The account is already deleted and the server cleared the cookies.
       // Logout may return 401 because the session no longer exists.
       await logout().catch(() => undefined);
-      router.push("/register");
+      router.push("/login");
     } catch (deleteError) {
       setError(
         deleteError instanceof Error

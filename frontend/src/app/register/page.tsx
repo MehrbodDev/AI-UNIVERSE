@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { Icon } from "@/components/Icon";
+import { apiFetch } from "@/lib/api";
+import type { SystemInfo } from "@/lib/types";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -23,6 +25,30 @@ export default function RegisterPage() {
   const [verificationToken, setVerificationToken] = useState<string | null>(
     null,
   );
+  const [registrationEnabled, setRegistrationEnabled] = useState<
+    boolean | null
+  >(null);
+  const [systemError, setSystemError] = useState("");
+
+  async function loadRegistrationStatus() {
+    setSystemError("");
+
+    try {
+      const info = await apiFetch<SystemInfo>("/system/info");
+      setRegistrationEnabled(info.registration_enabled);
+    } catch (loadError) {
+      setRegistrationEnabled(null);
+      setSystemError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Unable to check registration status.",
+      );
+    }
+  }
+
+  useEffect(() => {
+    void loadRegistrationStatus();
+  }, []);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -71,16 +97,64 @@ export default function RegisterPage() {
         </Link>
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#101727] p-6 sm:p-8">
-          <h1 className="text-xl font-semibold">Create account</h1>
+          <h1 className="text-xl font-semibold">
+            {registrationEnabled === false
+              ? "Invitation required"
+              : "Create account"}
+          </h1>
           <p className="mt-2 text-sm text-slate-400">
-            Registration is server-enforced for adults aged 18 and older.
+            {registrationEnabled === false
+              ? "Public registration is disabled. Ask an administrator for an invitation."
+              : "Registration is server-enforced for adults aged 18 and older."}
           </p>
 
-          {registered ? (
+          {systemError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-red-500/20 bg-red-500/[0.07] p-3 text-sm text-red-300"
+            >
+              <p>{systemError}</p>
+              <button
+                type="button"
+                onClick={() => void loadRegistrationStatus()}
+                className="mt-2 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {registrationEnabled === null && !systemError && (
+            <p className="mt-4 text-sm text-slate-500">
+              Checking registration availability...
+            </p>
+          )}
+
+          {registrationEnabled === false ? (
+            <div className="mt-5 space-y-3">
+              <p className="text-xs leading-6 text-slate-400">
+                AI UNIVERSE is onboarding controlled beta users through
+                administrator invitations while email delivery and age
+                assurance requirements are finalized.
+              </p>
+              <Link
+                href="/login"
+                className="block rounded-xl bg-blue-600 px-4 py-2.5 text-center text-sm font-semibold"
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/invite"
+                className="block rounded-xl border border-white/15 px-4 py-2.5 text-center text-sm font-semibold text-slate-200"
+              >
+                I have an invitation
+              </Link>
+            </div>
+          ) : registered ? (
             <div className="mt-5 space-y-4">
               <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-200">
-                Account created for {registeredEmail}. Email verification is
-                required before normal access.
+                If {registeredEmail} was not already registered, an account
+                is now pending email verification.
               </div>
 
               {verificationToken ? (
@@ -95,7 +169,9 @@ export default function RegisterPage() {
                 </>
               ) : (
                 <p className="text-xs leading-6 text-slate-400">
-                  Check your email for the verification link or token.
+                  If this address is new, check your email for the verification
+                  link or token. If you already have an account, sign in or
+                  reset your password instead.
                 </p>
               )}
 
@@ -118,7 +194,7 @@ export default function RegisterPage() {
                 </Link>
               </div>
             </div>
-          ) : (
+          ) : registrationEnabled === true ? (
             <>
               {error && (
                 <div
@@ -237,7 +313,7 @@ export default function RegisterPage() {
                 </button>
               </form>
             </>
-          )}
+          ) : null}
 
           <p className="mt-5 text-center text-xs text-slate-500">
             Already registered?{" "}

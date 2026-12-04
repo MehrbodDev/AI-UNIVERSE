@@ -353,13 +353,17 @@ def _result_cost(result: ProviderResult) -> float | None:
     if result.provider == "mock":
         return 0.0
 
-    if (
-        result.error is not None
-        and result.error.code == "provider_not_registered"
-    ):
+    if result.error is not None and result.error.code in {
+        "provider_not_registered",
+        "provider_authentication_failed",
+        "provider_rate_limit",
+        "provider_connection_failed",
+    }:
+        # These failures occur before a billable provider response.
         return 0.0
 
     if result.usage is None or not result.usage.cost_available:
+        # A timeout or malformed response may still have incurred cost.
         return None
 
     return result.usage.cost_usd

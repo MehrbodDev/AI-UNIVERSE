@@ -27,7 +27,7 @@ class KnowledgeAskRequest(BaseModel):
 
     question: str = Field(min_length=1, max_length=2000)
     document_ids: list[str] = Field(default_factory=list, max_length=10)
-    provider_id: str = Field(default="mock", max_length=50)
+    provider_id: str = Field(default="mock", min_length=1, max_length=50)
 
     @field_validator("question")
     @classmethod
@@ -36,6 +36,16 @@ class KnowledgeAskRequest(BaseModel):
 
         if not normalized:
             raise ValueError("Question cannot be empty.")
+
+        return normalized
+
+    @field_validator("provider_id")
+    @classmethod
+    def normalize_provider_id(cls, value: str) -> str:
+        normalized = value.strip()
+
+        if not normalized:
+            raise ValueError("Provider ID cannot be empty.")
 
         return normalized
 

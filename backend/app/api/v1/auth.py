@@ -141,9 +141,33 @@ async def register(
     payload: RegisterRequest,
     request: Request,
     email_sender: EmailSender = Depends(get_email_sender),
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
     enforce_trusted_origin(request)
+
+    if not settings.allow_public_registration:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Public registration is currently disabled. "
+                "Contact the administrator for access."
+            ),
+        )
+
+    client_ip = request.client.host if request.client else "unknown"
+    allowed = await throttle.consume(
+        f"register-ip:{client_ip}",
+        limit=settings.registration_ip_max_requests,
+        window_seconds=settings.registration_ip_window_seconds,
+    )
+
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many registration attempts. Try again later.",
+            headers={"Retry-After": "60"},
+        )
 
     email = str(payload.email).strip().lower()
     existing = await accounts.find_user_by_email(db, email)
@@ -314,9 +338,24 @@ async def me(
 async def accept_invite(
     payload: AcceptInvitationRequest,
     request: Request,
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
     enforce_trusted_origin(request)
+
+    client_ip = request.client.host if request.client else "unknown"
+    allowed = await throttle.consume(
+        f"invite-ip:{client_ip}",
+        limit=settings.registration_ip_max_requests,
+        window_seconds=settings.registration_ip_window_seconds,
+    )
+
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many invitation attempts. Try again later.",
+            headers={"Retry-After": "60"},
+        )
 
     user = await invitations.accept_invitation(
         db,
@@ -431,9 +470,24 @@ async def reset_password(
 async def verify_email(
     payload: VerifyEmailRequest,
     request: Request,
+    throttle: Throttle = Depends(get_throttle),
     db: AsyncSession = Depends(get_db),
 ):
     enforce_trusted_origin(request)
+
+    client_ip = request.client.host if request.client else "unknown"
+    allowed = await throttle.consume(
+        f"verify-ip:{client_ip}",
+        limit=settings.registration_ip_max_requests,
+        window_seconds=settings.registration_ip_window_seconds,
+    )
+
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many verification attempts. Try again later.",
+            headers={"Retry-After": "60"},
+        )
 
     user = await accounts.verify_email(db, payload.token, request)
 

@@ -73,7 +73,7 @@ const modules = [
   },
 ];
 
-function moduleHref(module: string): string {
+function moduleHref(module: string, conversationId?: string): string {
   const routes: Record<string, string> = {
     chat: "/chat",
     arena: "/arena",
@@ -85,7 +85,11 @@ function moduleHref(module: string): string {
     knowledge: "/knowledge",
   };
 
-  return routes[module] ?? "/chat";
+  const route = routes[module] ?? "/chat";
+
+  return conversationId
+    ? `${route}?conversation=${encodeURIComponent(conversationId)}`
+    : route;
 }
 
 export default function DashboardPage() {
@@ -97,6 +101,23 @@ export default function DashboardPage() {
   const [usage, setUsage] = useState<UsageSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [ready, setReady] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    apiFetch<{ status: string }>("/system/ready")
+      .then(() => {
+        if (active) setReady(true);
+      })
+      .catch(() => {
+        if (active) setReady(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -210,10 +231,20 @@ export default function DashboardPage() {
             </div>
             <p
               className={`mt-4 text-2xl font-bold ${
-                system ? "text-emerald-400" : "text-slate-300"
+                system && ready
+                  ? "text-emerald-400"
+                  : ready === false
+                    ? "text-amber-300"
+                    : "text-slate-300"
               }`}
             >
-              {loading ? "Checking..." : system ? "Online" : "Offline"}
+              {loading || ready === null
+                ? "Checking..."
+                : system && ready
+                  ? "Ready"
+                  : system
+                    ? "Degraded"
+                    : "Offline"}
             </p>
             <p className="mt-2 text-xs text-slate-500">
               {system
@@ -288,7 +319,9 @@ export default function DashboardPage() {
                 </p>
               </div>
               <Link
-                href="/chat"
+                href={moduleHref(
+                  conversations?.conversations[0]?.module ?? "chat",
+                )}
                 className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 transition hover:bg-white/5"
               >
                 View all
@@ -305,7 +338,7 @@ export default function DashboardPage() {
               {conversations?.conversations.map((conversation) => (
                 <Link
                   key={conversation.id}
-                  href={moduleHref(conversation.module)}
+                  href={moduleHref(conversation.module, conversation.id)}
                   className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 transition hover:bg-white/[0.05]"
                 >
                   <span className="min-w-0">

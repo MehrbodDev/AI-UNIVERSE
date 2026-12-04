@@ -7,6 +7,7 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
@@ -110,6 +111,12 @@ app = FastAPI(
 )
 
 
+if settings.trusted_hosts:
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=settings.trusted_hosts,
+    )
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -122,7 +129,7 @@ app.add_middleware(
 app.add_middleware(
     SecurityHeadersMiddleware,
     hsts=(
-        settings.environment == "production"
+        settings.environment not in {"development", "testing"}
         and settings.session_cookie_secure
     ),
 )

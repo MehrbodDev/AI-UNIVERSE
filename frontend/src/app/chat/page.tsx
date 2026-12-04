@@ -14,7 +14,7 @@ export default function ChatPage() {
         title="New chat"
         subtitle="Every provider response is independent and saved to your account."
         emptyTitle="Start a multi-provider conversation"
-        emptyDescription="Select two to five providers, write a message, and compare their independent answers side by side."
+        emptyDescription="Select the available providers, write a message, and compare their independent answers side by side."
         placeholder="Message AI UNIVERSE..."
         minProviders={2}
       />

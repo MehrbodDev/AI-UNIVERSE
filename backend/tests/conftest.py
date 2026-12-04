@@ -24,6 +24,7 @@ os.environ["ENABLE_LEGACY_API"] = "true"
 os.environ["SESSION_COOKIE_SECURE"] = "false"
 os.environ["RATE_LIMIT_PER_MINUTE"] = "1000"
 os.environ["DAILY_REQUEST_QUOTA"] = "1000"
+os.environ["REGISTRATION_IP_MAX_REQUESTS"] = "1000"
 os.environ["BOOTSTRAP_ADMIN_EMAIL"] = "admin@example.com"
 os.environ["BOOTSTRAP_ADMIN_PASSWORD"] = "AdminPassword123"
 os.environ["BOOTSTRAP_ADMIN_DATE_OF_BIRTH"] = "1990-01-01"
@@ -33,6 +34,35 @@ os.environ["AI_UNIVERSE_OPENAI_ENABLED"] = "false"
 os.environ["AI_UNIVERSE_OPENAI_API_KEY"] = ""
 
 from app.main import app  # noqa: E402
+from app.providers.base import BaseProvider  # noqa: E402
+from app.providers.models import (  # noqa: E402
+    ProviderRequest,
+    ProviderResponse,
+)
+from app.providers.registry import registry  # noqa: E402
+
+
+SECONDARY_PROVIDER_ID = "test-secondary"
+
+
+class SecondaryTestProvider(BaseProvider):
+    """Deterministic registered provider used by API tests."""
+
+    provider_name = SECONDARY_PROVIDER_ID
+    model_name = "test-secondary-v1"
+
+    async def chat(self, message: str) -> str:
+        return f"Secondary reply: {message}"
+
+    async def generate(
+        self,
+        request: ProviderRequest,
+    ) -> ProviderResponse:
+        return ProviderResponse(
+            content=f"Secondary reply: {request.message}",
+            provider=self.provider_name,
+            model=request.model or self.model_name,
+        )
 
 
 @pytest.fixture
@@ -96,6 +126,17 @@ def csrf_headers(account: SimpleNamespace) -> dict[str, str]:
 @pytest.fixture
 def account(client):
     return register(client)
+
+
+@pytest.fixture
+def secondary_provider(client):
+    provider = SecondaryTestProvider()
+    registry.register(provider)
+
+    try:
+        yield provider
+    finally:
+        registry.unregister(provider.provider_name)
 
 
 @pytest.fixture

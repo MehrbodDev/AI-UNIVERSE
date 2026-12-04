@@ -2,6 +2,9 @@ import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 
+const backendPort = process.env.E2E_BACKEND_PORT ?? "8010";
+const frontendPort = process.env.E2E_FRONTEND_PORT ?? "3000";
+
 const python =
   process.env.E2E_BACKEND_PYTHON ??
   (process.platform === "win32"
@@ -18,7 +21,7 @@ const env = {
   ALLOW_PUBLIC_REGISTRATION: "true",
   ENABLE_LEGACY_API: "false",
   EXPOSE_DEV_TOKENS: "true",
-  CORS_ORIGINS: "http://127.0.0.1:3000,http://localhost:3000",
+  CORS_ORIGINS: `http://127.0.0.1:${frontendPort},http://localhost:${frontendPort}`,
   BOOTSTRAP_ADMIN_EMAIL: "admin@example.com",
   BOOTSTRAP_ADMIN_PASSWORD: "AdminPassword123",
   BOOTSTRAP_ADMIN_DATE_OF_BIRTH: "1990-01-01",
@@ -33,7 +36,7 @@ const child = spawn(
     "--host",
     "127.0.0.1",
     "--port",
-    "8010",
+    backendPort,
   ],
   {
     env,

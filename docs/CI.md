@@ -11,9 +11,11 @@ It runs on:
 
 Jobs:
 
-- **Backend**: install dependencies, `pip check`, full pytest, and Alembic
-  upgrade → downgrade → re-upgrade on a fresh SQLite database.
-- **Frontend**: `npm ci`, typecheck, ESLint, and production build.
+- **Backend**: install dependencies, `pip check`, Ruff, Bandit, `pip-audit`,
+  full pytest, and Alembic upgrade → downgrade → re-upgrade on a fresh SQLite
+  database.
+- **Frontend**: `npm ci`, typecheck, ESLint, production build, and production
+  dependency audit.
 - **End-to-end**: install Playwright Chromium, start the backend with a test
   database and the frontend, then run all browser journeys.
 - **PostgreSQL integration**: Postgres 16 service container, all three
@@ -42,8 +44,9 @@ older run links are not evidence for a later HEAD.
 
 ## Local evidence
 
-- 581 backend tests passed, 1 skipped (real Redis was unavailable locally).
+- 602 backend tests passed, 1 skipped (real Redis was unavailable locally).
 - `pip check`: no broken requirements.
+- Ruff, Bandit, and `pip-audit`: clean.
 - Frontend typecheck, lint, production build passed.
 - 6 Playwright Chromium journeys pass locally after installing the host browser
   libraries, and in CI.

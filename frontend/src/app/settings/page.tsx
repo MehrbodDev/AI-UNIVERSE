@@ -12,6 +12,8 @@ export default function SettingsPage() {
   const [usage, setUsage] = useState<UsageSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState<Preferences>({
@@ -25,6 +27,7 @@ export default function SettingsPage() {
   useEffect(() => {
     async function load() {
       setLoading(true);
+      setPreferencesLoaded(false);
       setError("");
 
       try {
@@ -36,6 +39,7 @@ export default function SettingsPage() {
         setSystem(systemData);
         setUsage(usageData);
         setForm(preferenceData);
+        setPreferencesLoaded(true);
       } catch (loadError) {
         setError(
           loadError instanceof Error
@@ -48,11 +52,20 @@ export default function SettingsPage() {
     }
 
     void load();
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
+    const prefersDark = window.matchMedia(
+      "(prefers-color-scheme: dark)",
+    ).matches;
     document.documentElement.style.colorScheme =
-      form.theme === "light" ? "light" : "dark";
+      form.theme === "system"
+        ? prefersDark
+          ? "dark"
+          : "light"
+        : form.theme === "light"
+          ? "light"
+          : "dark";
     document.documentElement.style.scrollBehavior = form.reduce_motion
       ? "auto"
       : "smooth";
@@ -101,6 +114,20 @@ export default function SettingsPage() {
 
           {loading ? (
             <p className="text-sm text-slate-500">Loading settings...</p>
+          ) : !preferencesLoaded ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-500/20 bg-red-500/[0.07] p-3 text-sm text-red-300"
+            >
+              <p>{error || "Unable to load preferences."}</p>
+              <button
+                type="button"
+                onClick={() => setReloadKey((current) => current + 1)}
+                className="mt-2 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white"
+              >
+                Retry
+              </button>
+            </div>
           ) : (
             <>
               <label className="block">
@@ -206,7 +233,7 @@ export default function SettingsPage() {
 
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || !preferencesLoaded}
                 className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-40"
               >
                 {saving ? "Saving..." : "Save preferences"}
