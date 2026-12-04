@@ -10,11 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config.settings import settings
 from app.db.session import get_db
 from app.providers.registry import registry
+from app.version import APP_VERSION
 
 
 router = APIRouter(prefix="/system", tags=["System"])
 
-VERSION = "0.5.0"
+VERSION = APP_VERSION
 
 
 @router.get("/info")

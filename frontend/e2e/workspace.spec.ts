@@ -67,6 +67,9 @@ test("a conversation is created, compared, and persists after reload", async ({
 
   await page.goto("/chat");
   await expect(page.getByText("Start a multi-provider conversation")).toBeVisible();
+  await expect(
+    page.getByText("Internal mock · not an external model"),
+  ).toBeVisible();
 
   const unavailableProvider = page.getByRole("button", {
     name: /ChatGPT:/,

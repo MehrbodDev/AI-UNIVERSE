@@ -11,10 +11,15 @@ class ProviderStatus(BaseModel):
     company: str
     catalog_status: str
     lifecycle_status: str
+    implemented: bool
+    configured: bool
     registered: bool
     available: bool
     enabled: bool
     has_api_key: bool
+    mock_tested: bool
+    live_verified: bool
+    verification_status: str
     model: str | None = None
     reason: str
 

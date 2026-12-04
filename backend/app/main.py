@@ -42,6 +42,7 @@ from app.providers.models import ProviderRequest, ProviderResponse
 from app.providers.registry import registry
 from app.services.accounts import ensure_bootstrap_admin
 from app.services.email import create_email_sender
+from app.version import APP_VERSION
 
 
 logger = logging.getLogger("ai_universe.startup")
@@ -106,7 +107,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="AI UNIVERSE API",
     description="Central backend for AI UNIVERSE",
-    version="0.5.0",
+    version=APP_VERSION,
     lifespan=lifespan,
 )
 
@@ -382,7 +383,7 @@ async def root():
     return {
         "project": "AI UNIVERSE",
         "status": "online",
-        "version": "0.5.0",
+        "version": APP_VERSION,
     }
 
 

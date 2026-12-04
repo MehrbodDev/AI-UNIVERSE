@@ -635,6 +635,8 @@ def test_security_headers_and_request_id(client):
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["x-permitted-cross-domain-policies"] == "none"
+    assert "default-src 'none'" in response.headers["content-security-policy"]
     assert response.headers["x-request-id"]
 
 

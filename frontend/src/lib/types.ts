@@ -23,10 +23,15 @@ export interface ProviderStatus {
   company: string;
   catalog_status: string;
   lifecycle_status: string;
+  implemented: boolean;
+  configured: boolean;
   registered: boolean;
   available: boolean;
   enabled: boolean;
   has_api_key: boolean;
+  mock_tested: boolean;
+  live_verified: boolean;
+  verification_status: string;
   model: string | null;
   reason: string;
 }

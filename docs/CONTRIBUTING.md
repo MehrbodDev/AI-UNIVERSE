@@ -35,6 +35,10 @@ npm run build
 - Keep provider status honest; do not mark a planned integration as working.
 - Use migrations for schema changes.
 - Preserve backward compatibility unless a breaking change is documented.
+- Do not claim a provider is live-verified, an email was delivered, or age was
+  independently verified without evidence.
+- Do not add a software license file; license selection is an owner decision.
+- Keep `VERSION`, the backend version, and the frontend package version in sync.
 
 ## Branches and commits
 

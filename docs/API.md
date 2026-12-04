@@ -1,7 +1,10 @@
 # API
 
+Application version: `0.1.0-alpha`.
+
 Interactive documentation is available at `/docs` and the OpenAPI schema at
-`/openapi.json`. Legacy `/api` endpoints remain for backward compatibility.
+`/openapi.json`. Legacy `/api` endpoints remain for backward compatibility but
+are disabled outside development and rejected in production.
 
 ## Versioned API (`/api/v1`)
 
@@ -47,6 +50,10 @@ Interactive documentation is available at `/docs` and the OpenAPI schema at
 | GET | `/providers/{id}` |
 | GET | `/usage` |
 | GET | `/usage/records` |
+
+Provider records separate `implemented`, `configured`, `registered`,
+`available`, `mock_tested`, and `live_verified`. No external provider is
+currently marked `live_verified`; adapters have mocked HTTP tests only.
 
 ### Knowledge base
 

@@ -53,6 +53,9 @@ integrations.
 | F-25 | Medium | Fixed and verified | Admin deactivation did not revoke sessions |
 | F-26 | Medium | Fixed and verified | Docker image started without a migration gate |
 | F-27 | Medium | Fixed and verified | CI did not run lint, static security, or dependency audits |
+| F-28 | Medium | Fixed and verified | Provider readiness could be read as a live-verification claim |
+| F-29 | Low | Fixed and verified | API and frontend responses lacked a restrictive content policy |
+| F-30 | Low | Fixed and verified | Compose published services on all interfaces and shipped build dependencies |
 
 ## Findings
 
@@ -311,3 +314,55 @@ dependency audit. PostgreSQL, Redis, browser, and Docker Compose jobs remain.
   are restored; key placeholder-only controls have accessible names.
 - Send success is no longer reported as failure when the follow-up refresh fails.
 - Conversation deletion no longer reselects the deleted ID.
+
+## Addendum — 2026-12-04 v0.1.0-alpha release engineering
+
+### F-28 — Provider readiness could imply live verification (Medium, fixed)
+
+**Location:** `backend/app/services/providers.py`,
+`backend/app/schemas/providers.py`, `frontend/src/components/ProviderSelector.tsx`.
+
+**Previous issue:** A configured external provider was reported as `available`
+and lifecycle `ready`, while the UI text said "Registered and available." That
+was technically true for request routing but could be misread as live service
+verification.
+
+**Remediation:** The provider API now exposes `implemented`, `configured`,
+`registered`, `available`, `mock_tested`, `live_verified`, and
+`verification_status` separately. `live_verified` is `false` for every external
+provider because no live call has been made. The selector labels external
+adapters "Mock-tested · live verification pending" and the mock provider
+"Internal mock · not an external model." Regression tests cover OpenAI and
+Copilot fields.
+
+### F-29 — Missing content and cross-domain policy headers (Low, fixed)
+
+**Location:** `backend/app/core/middleware.py`, `frontend/next.config.ts`.
+
+**Remediation:** API responses now include
+`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri
+'none'; form-action 'none'` and `X-Permitted-Cross-Domain-Policies: none`.
+Swagger UI, ReDoc, and the OpenAPI document are exempt so documentation remains
+usable. The frontend adds frame, MIME, referrer, permissions, cross-domain, and
+limited CSP headers, disables `X-Powered-By`, and enables HSTS only when built
+for production.
+
+### F-30 — Compose exposure and frontend image contents (Low, fixed)
+
+**Location:** `docker-compose.yml`, `frontend/Dockerfile`.
+
+**Remediation:** Compose publishes the API and frontend only on `127.0.0.1`,
+not on every host interface. The frontend runtime stage now installs production
+dependencies only and has a health check. CI validates the resolved Compose
+configuration before building.
+
+### Remaining security limitations after this pass
+
+- No independent penetration test has been performed.
+- Real SMTP delivery, bounce handling, and sender authentication remain
+  unvalidated.
+- Adult eligibility remains self-declared.
+- No external provider has been live-verified.
+- Application spend reservations are not provider-enforced hard caps.
+- MFA, WAF, edge rate limiting, production secret management, backups,
+  monitoring, and incident response remain outstanding.

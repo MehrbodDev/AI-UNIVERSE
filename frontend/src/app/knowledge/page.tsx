@@ -383,7 +383,8 @@ export default function KnowledgePage() {
                 )}
                 {readyProviders.map((provider) => (
                   <option key={provider.id} value={provider.id}>
-                    {provider.name} · {provider.lifecycle_status}
+                    {provider.name} ·{" "}
+                    {provider.verification_status.replaceAll("_", " ")}
                   </option>
                 ))}
               </select>

@@ -87,10 +87,16 @@ npm run start
 
 ## Docker Compose
 
-`docker-compose.yml` and Dockerfiles are validated in CI: both images build and
-the full Compose stack starts with backend, frontend, and Redis; health,
-readiness, and frontend availability are checked before teardown. The local
-environment used for this audit has no Docker/Podman runtime.
+`docker-compose.yml` and Dockerfiles are validated in CI: the resolved Compose
+configuration is checked, both images build, and the full stack starts with
+backend, frontend, and Redis; health, readiness, and frontend availability are
+checked before teardown. The local environment used for this audit has no
+Docker/Podman runtime.
+
+Compose publishes the frontend and API only on `127.0.0.1`, not on every host
+interface. The frontend runtime image installs production dependencies only and
+has its own health check. This is a local evaluation topology, not a production
+deployment.
 
 The backend image entrypoint runs `alembic upgrade head` unless
 `RUN_MIGRATIONS=false`. Compose therefore starts against the current schema. For

@@ -1,5 +1,7 @@
 # AI UNIVERSE Release Readiness
 
+**Target version:** `0.1.0-alpha`
+**Release type:** Developer Preview preparation
 **Date:** 2026-12-04
 **Branch:** `agent/complete-ai-universe`
 **Pull request:** draft [#2](https://github.com/MehrbodDev/AI-UNIVERSE/pull/2)
@@ -16,17 +18,20 @@ production infrastructure, and legal/license review remain unresolved.
 
 ## Evidence reviewed
 
-- Full backend suite: **602 passed, 1 skipped**, 1 upstream Starlette
-  deprecation warning.
+- Full backend suite: **604 passed, 1 skipped**, 1 upstream Starlette
+  deprecation warning. The skip is the real-Redis test because this host has no
+  local Redis server.
 - Frontend: TypeScript, ESLint, and production build passed.
-- Browser E2E: **6 Playwright Chromium journeys passed in CI** and in an earlier
-  local run. The current host is memory-constrained and intermittently stalls
-  Chromium requests, so the final E2E proof must come from CI.
+- Browser E2E: **9 Playwright Chromium journeys passed locally**, including
+  public navigation, private-route gating, not-found handling, console/runtime
+  error checks, and a mobile viewport. The host is memory-constrained and can
+  intermittently stall Chromium requests, so the final E2E proof must come from
+  CI on the final SHA.
 - Alembic: upgrade → downgrade → re-upgrade passed on SQLite and PostgreSQL.
 - Dependency audits: `pip-audit` no known vulnerabilities; `npm audit` 0.
 - Bandit and Ruff: no findings.
-- Docker/Compose: images built and the full stack started in CI; local Docker
-  runtime is unavailable on this host.
+- Docker/Compose: CI validates the resolved configuration, builds both images,
+  and starts the full stack. Local Docker runtime is unavailable on this host.
 - Redis: real Redis 7 atomic login/quota concurrency test passed in CI.
 - PostgreSQL: migrations and live API smoke passed against PostgreSQL 16 in CI.
 - GitHub Actions: Backend, Frontend, Browser E2E, PostgreSQL, Redis, and Docker
@@ -49,7 +54,7 @@ production infrastructure, and legal/license review remain unresolved.
 | --- | --- |
 | Backend tests pass | PASS (local) |
 | Frontend typecheck/lint/build pass | PASS (local) |
-| Browser E2E pass | PASS in CI; local host intermittently resource-blocked |
+| Browser E2E pass | PASS locally (9 journeys); final-SHA CI result pending |
 | Migrations upgrade/downgrade/re-upgrade | PASS (SQLite + PostgreSQL) |
 | Controlled invitation workflow | PASS (local + browser) |
 | Real Redis/PostgreSQL/Docker validated | PASS (CI services/Compose) |
@@ -57,14 +62,34 @@ production infrastructure, and legal/license review remain unresolved.
 | Unregistered-provider and arbitrary-model rejection | PASS (automated tests) |
 | Production environment/config fail-closed validation | PASS (automated tests) |
 | Redis outage readiness and 503 handling | PASS (automated tests) |
+| Provider implementation/configuration/mock/live states separated | PASS (automated tests) |
+| API and frontend security headers | PASS (automated tests + build) |
+| Compose configuration validation and loopback bindings | PASS (CI config/build; local runtime unavailable) |
 | SMTP delivery validated to real mailboxes | BLOCKED |
 | Independently verified adult eligibility | BLOCKED |
 | Live provider verification | BLOCKED |
-| CI workflow active with successful run | PASS (see PR #2 checks) |
+| CI workflow active with successful run | PASS on prior commit; final-SHA run pending |
 | PR created and reviewed | DRAFT [#2](https://github.com/MehrbodDev/AI-UNIVERSE/pull/2) |
 | Production secrets/TLS/edge controls configured | NOT DONE |
 | Legal/privacy/provider reviews complete | NOT DONE |
 | Software license selected | NOT DONE |
+
+## Release artifact status
+
+| Artifact | Status |
+| --- | --- |
+| Version | `0.1.0-alpha` in `VERSION`, backend, and frontend |
+| Changelog | `CHANGELOG.md` updated |
+| Release notes | `docs/RELEASE_NOTES.md` prepared |
+| README | Updated with honest status, limitations, and commands |
+| License | **Not selected**; owner/legal blocker |
+| Docker configuration | Present and CI-validated; not production topology |
+| Environment template | `backend/.env.example` and `frontend/.env.example` use placeholders |
+| Tag | **Not created** |
+| GitHub Release | **Not created** |
+
+A tag and GitHub Release must not be created while the blockers below remain
+open.
 
 ## Why not “CONTROLLED BETA CANDIDATE”
 

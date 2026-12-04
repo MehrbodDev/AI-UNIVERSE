@@ -1,22 +1,36 @@
 # Provider Integration
 
-## Status
+## Capability matrix
 
-| Provider | Code | Runtime |
-| --- | --- | --- |
-| Mock | Implemented | Registered in all environments |
-| OpenAI | Responses API adapter + factory | Registered only when enabled and configured |
-| Gemini | `generateContent` adapter + factory | Registered only when enabled and configured |
-| Claude | Messages API adapter + factory | Registered only when enabled and configured |
-| DeepSeek, Grok, Qwen, Kimi, Mistral, GLM, Perplexity | OpenAI-compatible chat-completions adapters + factory | Registered only when enabled and configured |
-| Copilot | Planned | No supported official API integration implemented |
+This matrix describes repository code, not live service availability.
+
+| Provider | Adapter | Registered | Configurable | Streaming | Usage reporting | Cost source | Mock tests | Live verified |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mock | Deterministic internal | Always | Not applicable | No | Not applicable | None | Yes | No (not an external model) |
+| OpenAI | Responses API | Only when enabled + key | Yes | No | When reported | Application estimate | Yes | **No** |
+| Gemini | `generateContent` | Only when enabled + key | Yes | No | When reported | Application estimate | Yes | **No** |
+| Claude | Messages API | Only when enabled + key | Yes | No | When reported | Application estimate | Yes | **No** |
+| DeepSeek | Chat completions | Only when enabled + key | Yes | No | When reported | Application estimate | Yes | **No** |
+| Grok | Chat completions | Only when enabled + key | Yes | No | When reported | Application estimate | Yes | **No** |
+| Qwen | Chat completions | Only when enabled + key | Yes | No | When reported | Application estimate | Yes | **No** |
+| Kimi | Chat completions | Only when enabled + key | Yes | No | When reported | Application estimate | Yes | **No** |
+| Mistral | Chat completions | Only when enabled + key | Yes | No | When reported | Application estimate | Yes | **No** |
+| GLM | Chat completions | Only when enabled + key | Yes | No | When reported | Application estimate | Yes | **No** |
+| Perplexity | Chat completions | Only when enabled + key | Yes | No | When reported | Application estimate | Yes | **No** |
+| Copilot | Not implemented | No | No | No | No | None | No | **No** |
 
 All external adapters are tested with mocked HTTP transports. **No live external
 provider request has been validated.** The catalog is metadata, not a claim of
-availability. The API reports `catalog_status`, `lifecycle_status`, `registered`,
-and `available` separately. The frontend enables only providers that are
-registered, available, and lifecycle `ready`; unavailable or planned providers
-remain visible but disabled with their reason.
+availability. The API reports `implemented`, `configured`, `registered`,
+`available`, `mock_tested`, and `live_verified` separately. The frontend enables
+only providers that are registered, available, and lifecycle `ready`;
+unavailable or planned providers remain visible but disabled with their reason.
+Registered external providers are labeled mock-tested and live-verification
+pending, never "live" or "verified".
+
+Cost values are application estimates derived from configured pricing metadata.
+They are not provider invoices and are not an absolute billing cap. Provider
+token usage is recorded only when the provider response reports it.
 
 ## Context and output limits
 

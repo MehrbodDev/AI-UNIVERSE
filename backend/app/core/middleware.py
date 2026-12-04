@@ -55,6 +55,15 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
+        # Swagger UI and ReDoc load their own scripts and styles, so the
+        # restrictive API policy is not applied to those documentation routes.
+        path = scope.get("path", "")
+        documentation_path = (
+            path in {"/docs", "/redoc", "/openapi.json"}
+            or path.startswith("/docs/")
+            or path.startswith("/redoc/")
+        )
+
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = list(message.get("headers", []))
@@ -75,9 +84,22 @@ class SecurityHeadersMiddleware:
                             b"cross-origin-resource-policy",
                             b"same-site",
                         ),
+                        (
+                            b"x-permitted-cross-domain-policies",
+                            b"none",
+                        ),
                         (b"cache-control", b"no-store"),
                     ]
                 )
+
+                if not documentation_path:
+                    headers.append(
+                        (
+                            b"content-security-policy",
+                            b"default-src 'none'; frame-ancestors 'none'; "
+                            b"base-uri 'none'; form-action 'none'",
+                        )
+                    )
 
                 if self.hsts:
                     headers.append(

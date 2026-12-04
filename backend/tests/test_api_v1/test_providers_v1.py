@@ -20,11 +20,28 @@ def test_provider_status_separates_catalog_and_runtime():
         if provider["id"] == "openai"
     )
 
+    copilot = next(
+        provider
+        for provider in payload["providers"]
+        if provider["id"] == "copilot"
+    )
+
     assert mock["registered"] is True
     assert mock["available"] is True
+    assert mock["verification_status"] == "internal_mock"
+    assert mock["live_verified"] is False
     assert openai["catalog_status"] == "planned"
     assert openai["registered"] is False
     assert openai["available"] is False
+    assert openai["implemented"] is True
+    assert openai["configured"] is False
+    assert openai["mock_tested"] is True
+    assert openai["live_verified"] is False
+    assert openai["verification_status"] == "mock_tested"
+    assert copilot["implemented"] is False
+    assert copilot["mock_tested"] is False
+    assert copilot["live_verified"] is False
+    assert copilot["verification_status"] == "not_implemented"
 
 
 def test_openai_registers_only_when_configured(monkeypatch):
@@ -49,7 +66,9 @@ def test_openai_registers_only_when_configured(monkeypatch):
 
     assert openai["registered"] is True
     assert openai["available"] is True
+    assert openai["configured"] is True
     assert openai["has_api_key"] is True
+    assert openai["live_verified"] is False
     assert openai["model"] == "test-model"
 
 

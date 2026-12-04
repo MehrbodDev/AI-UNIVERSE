@@ -190,6 +190,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
       - name: Build images
         run: docker compose build
       - name: Start stack

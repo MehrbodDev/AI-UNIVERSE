@@ -4,12 +4,14 @@
 multi-model conversations, response comparison, grounded knowledge work, and
 controlled agent tasks.
 
-> **Status:** Internal testing only. Not production-ready and not a public
-> beta. The release-readiness audit classifies the current branch as
-> **INTERNAL TESTING ONLY**; see `docs/RELEASE_READINESS.md` and
+> **Status:** `v0.1.0-alpha` Developer Preview preparation. Internal testing
+> only; not production-ready and not a public beta. No tag or GitHub Release has
+> been created because real email delivery, independent age assurance, live
+> provider verification, production infrastructure, and license/legal review
+> remain open. See `docs/RELEASE_READINESS.md`, `docs/RELEASE_NOTES.md`, and
 > `docs/SECURITY_AUDIT.md`. Provider availability is reported honestly; only
-> Mock is registered by default. OpenAI is registered only when explicitly
-> configured with a real key.
+> Mock is registered by default. External providers are mock-tested only and are
+> never presented as live-verified.
 
 ## What is implemented
 
@@ -43,8 +45,9 @@ controlled agent tasks.
 - Per-minute and daily request quotas plus optional monthly spend limits with
   explicit cost-known flags, conservative reservations, and unknown-cost
   blocking. Unknown external cost is never treated as zero.
-- Provider status API that separates catalog, lifecycle, registration, and
-  availability.
+- Provider status API that separates implementation, configuration,
+  registration, availability, mock testing, and live verification. No external
+  provider is marked live-verified.
 - Knowledge Base: UTF-8 document upload (`.txt`, `.md`, `.markdown`, `.json`),
   size/type validation, search, deletion, keyword retrieval, and grounded
   answers with citations.
@@ -77,7 +80,7 @@ controlled agent tasks.
 | OpenAI live verification | Requires credentials | Adapter/factory/tests exist; live calls need an authorized key |
 | Copilot | Planned | No supported official API integration implemented |
 | Gemini, Claude, DeepSeek, Grok, Qwen, Kimi, Mistral, GLM, Perplexity | Adapters implemented | Mock-tested only; live verification and authorization pending |
-| Browser E2E suite | Implemented | 6 Chromium journeys; deeper coverage remains |
+| Browser E2E suite | Implemented | 9 Chromium journeys; deeper component-level coverage remains |
 | MFA, WAF, edge rate limits | Not implemented | Production hardening backlog |
 | Localized UI | Preference stored only | No translations yet |
 | Image/audio/video generation | Not exposed | No authorized provider configured |
@@ -107,8 +110,9 @@ AI-UNIVERSE/
 │   ├── src/lib/             # API client, types, hooks
 │   └── package.json
 ├── docs/
-├── .github/dependabot.yml
-├── docs/ci-workflow.yml   # activation blocked by token workflow scope
+├── .github/workflows/ci.yml
+├── CHANGELOG.md
+├── VERSION
 └── docker-compose.yml
 ```
 
@@ -254,24 +258,42 @@ registration until email delivery and approved age assurance are configured.
 
 ## Testing status
 
-Latest verified in this repository:
+Latest local and CI evidence for this release pass:
 
-- Backend: **602 tests passed, 1 skipped** (`python -m pytest -q`), dependency check clean.
-- Migrations: all three upgrade, downgrade, and re-upgrade on SQLite and PostgreSQL.
+- Backend: **604 tests passed, 1 skipped** (`python -m pytest -q`), dependency
+  check clean. The skip is the real-Redis test because this host has no local
+  Redis server.
+- Migrations: all three upgrade, downgrade, and re-upgrade on SQLite and
+  PostgreSQL.
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
-- End-to-end: **6 Playwright Chromium tests passed**.
-- CI: Backend, Frontend, Browser E2E, PostgreSQL, Redis, and Docker Compose jobs pass.
+- End-to-end: **9 Playwright Chromium journeys passed locally**; CI is the
+  authoritative browser run.
+- CI: Backend, Frontend, Browser E2E, PostgreSQL, Redis, and Docker Compose jobs
+  are configured. Check the current commit's checks for the exact result.
 - API persistence: covered across a fresh application lifespan.
 
-Exact commands are in `docs/TESTING.md`.
+Exact commands are in `docs/TESTING.md`. Local success is not a substitute for
+the CI run on the final commit.
 
 ## Deployment readiness
 
 Not production-ready. Dockerfiles and `docker-compose.yml` are provided for
-local evaluation but were not built here because Docker is unavailable. Before
-public use: configure PostgreSQL, HTTPS, secret management, email delivery,
-approved age assurance, edge rate limiting, backups, monitoring, and legal
-review.
+local evaluation. CI builds both images and starts the Compose stack with Redis,
+but this is not a production deployment. Compose publishes the frontend and API
+only on loopback, and the frontend runtime image installs production
+dependencies only.
+
+Before public use: configure PostgreSQL, HTTPS, secret management, real email
+delivery, approved age assurance, edge rate limiting, backups, monitoring,
+alerting, restore drills, and legal review.
+
+## Release status
+
+- Version: `0.1.0-alpha` (`VERSION`, `CHANGELOG.md`,
+  `docs/RELEASE_NOTES.md`).
+- Tag: none.
+- GitHub Release: none.
+- Reason: release blockers remain open. See `docs/RELEASE_READINESS.md`.
 
 ## Documentation
 
@@ -289,9 +311,14 @@ review.
 - `docs/PRIVACY_DRAFT.md`
 - `docs/TERMS_DRAFT.md`
 - `docs/CONTRIBUTING.md`
-- `docs/CI.md` — workflow details, blocker, and activation instructions
+- `docs/CI.md` — workflow details, evidence, and branch-protection guidance
+- `docs/RELEASE_NOTES.md` — `v0.1.0-alpha` preview notes
+- `CHANGELOG.md`
+- `VERSION`
 
 ## License
 
 No software license has been selected. The repository owner must make that
-decision before external distribution.
+decision before external distribution. Until a license is selected, no license
+is granted. This is a release blocker, not an oversight to be papered over with
+an invented license file.

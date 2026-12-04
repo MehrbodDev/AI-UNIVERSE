@@ -8,7 +8,7 @@ python -m pytest
 python -m pip check
 ```
 
-Current local result: **602 passed, 1 skipped**. The suite covers the original
+Current local result: **604 passed, 1 skipped**. The suite covers the original
 provider, lifecycle, transport, network security, and orchestration tests plus
 new coverage for:
 
@@ -34,7 +34,10 @@ new coverage for:
 - agents CRUD/run, provider registration checks, ownership isolation
 - account preferences, sessions, export, deletion
 - admin authorization and self-demotion guard
-- security headers, request IDs, body-size limits, quotas
+- security headers, API CSP (with documentation-route exemption), request IDs,
+  body-size limits, quotas
+- release version consistency and provider implementation/configuration/mock
+  testing/live-verification separation
 - transaction rollback, unique constraints, cascade deletion
 - migrations applied in CI
 - PostgreSQL migration + live API smoke in CI
@@ -71,16 +74,17 @@ DATABASE_URL=sqlite+aiosqlite:////tmp/test.db alembic upgrade head
 
 ## End-to-end
 
-A Playwright Chromium suite covers registration, email verification, dashboard
-loading, unavailable-provider disabling, conversation creation and persistence
-after reload, logout/login, account deletion, knowledge upload/ask, agent
-configuration/run, admin invitation onboarding, Arena usage, preference
-persistence, and account session display.
+A Playwright Chromium suite covers public navigation, login and registration
+pages, not-found handling, private-route gating, a mobile viewport, browser
+console/runtime errors, registration, email verification, dashboard loading,
+unavailable-provider disabling, mock-provider labeling, conversation creation
+and persistence after reload, logout/login, account deletion, knowledge
+upload/ask, agent configuration/run, admin invitation onboarding, Arena usage,
+preference persistence, and account session display.
 
-The suite passed in CI. This host previously passed locally after installing
-Chromium dependencies, but is now memory-constrained and intermittently stalls
-browser requests; that is an environment limitation. CI remains the authoritative
-browser run.
+The suite currently contains **9 journeys** and passed locally. The host is
+memory-constrained and can intermittently stall Chromium requests; CI remains
+the authoritative browser run for the final commit.
 
 ```bash
 cd frontend
@@ -94,8 +98,8 @@ CI uses the defaults and fresh servers.
 
 The Playwright config starts the backend with a temporary SQLite database,
 `EXPOSE_DEV_TOKENS=true` for the verification flow, and starts the Next.js
-development server automatically. CI result: **6 passed**. See PR checks for
-the current commit.
+development server automatically. See the current commit's PR checks for the
+authoritative result.
 
 CI also builds both Docker images and starts the full Compose stack (backend,
 frontend, Redis), then verifies health, readiness, and frontend availability.

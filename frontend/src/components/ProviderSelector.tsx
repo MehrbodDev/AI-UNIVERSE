@@ -22,6 +22,22 @@ export function isProviderReady(provider: ProviderStatus): boolean {
   );
 }
 
+export function providerVerificationLabel(provider: ProviderStatus): string {
+  if (provider.verification_status === "internal_mock") {
+    return "Internal mock · not an external model";
+  }
+
+  if (provider.verification_status === "mock_tested") {
+    return "Mock-tested · live verification pending";
+  }
+
+  if (!provider.implemented) {
+    return "Adapter not implemented";
+  }
+
+  return "Live verification pending";
+}
+
 export function ProviderSelector({
   providers,
   selected,
@@ -90,7 +106,9 @@ export function ProviderSelector({
               }
               aria-pressed={isSelected}
               aria-label={`${provider.name}: ${
-                ready ? "available" : provider.reason
+                ready
+                  ? `available, ${providerVerificationLabel(provider)}`
+                  : provider.reason
               }`}
               title={provider.reason}
               className={`rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
@@ -121,7 +139,7 @@ export function ProviderSelector({
                 title={provider.reason}
               >
                 {ready
-                  ? "Registered and available"
+                  ? providerVerificationLabel(provider)
                   : provider.reason}
               </p>
             </button>
