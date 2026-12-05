@@ -5,7 +5,12 @@ import pytest
 from pydantic import ValidationError
 
 from app.providers.base import BaseProvider
-from app.providers.models import ProviderRequest, ProviderResponse
+from app.providers.models import (
+    ProviderMessage,
+    ProviderRequest,
+    ProviderResponse,
+    sequential_messages,
+)
 
 
 class DummyProvider(BaseProvider):
@@ -88,3 +93,54 @@ def test_generate_rejects_invalid_request_type():
 
     with pytest.raises(TypeError):
         asyncio.run(provider.generate("Hello AI"))
+
+
+def test_provider_request_accepts_normalized_context():
+    request = ProviderRequest(
+        message="  Current question  ",
+        system="  System guidance  ",
+        history=[
+            ProviderMessage(
+                role="user",
+                content="  Earlier question  ",
+            ),
+            ProviderMessage(
+                role="assistant",
+                content="  Earlier answer  ",
+            ),
+        ],
+        max_output_tokens=512,
+    )
+
+    assert request.message == "Current question"
+    assert request.system == "System guidance"
+    assert request.history[0].content == "Earlier question"
+    assert request.max_output_tokens == 512
+
+
+def test_provider_request_rejects_invalid_context():
+    with pytest.raises(ValidationError):
+        ProviderRequest(
+            message="Hello",
+            history=[{"role": "system", "content": "Not allowed"}],
+        )
+
+    with pytest.raises(ValidationError):
+        ProviderRequest(message="Hello", max_output_tokens=0)
+
+
+def test_sequential_messages_merges_consecutive_user_turns():
+    sequence = sequential_messages(
+        [
+            ProviderMessage(role="user", content="First"),
+            ProviderMessage(role="user", content="Second"),
+            ProviderMessage(role="assistant", content="Answer"),
+        ],
+        "Third",
+    )
+
+    assert [(item.role, item.content) for item in sequence] == [
+        ("user", "First\n\nSecond"),
+        ("assistant", "Answer"),
+        ("user", "Third"),
+    ]

@@ -1,16 +1,29 @@
 
 import asyncio
+import logging
 import math
 from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from app.api.v1.router import router as v1_router
+from app.config.providers import PROVIDER_IDS
 from app.config.settings import settings
+from app.core.errors import install_exception_handlers
 from app.core.http_client import create_http_client
+from app.core.middleware import (
+    BodySizeLimitMiddleware,
+    RequestIDMiddleware,
+    SecurityHeadersMiddleware,
+)
+from app.core.production import validate_production_settings
+from app.core.throttle import create_throttle
+from app.db.session import dispose_db, init_db
 from app.providers.catalog import list_provider_catalog
 from app.providers.errors import (
     ProviderAuthenticationError,
@@ -20,17 +33,37 @@ from app.providers.errors import (
     ProviderResponseError,
     ProviderTimeoutError,
 )
+from app.providers.factory import ProviderFactory
 from app.providers.lifecycle import (
     ProviderLifecycleInfo,
     ProviderLifecycleManager,
 )
 from app.providers.models import ProviderRequest, ProviderResponse
 from app.providers.registry import registry
+from app.services.accounts import ensure_bootstrap_admin
+from app.services.email import create_email_sender
+from app.version import APP_VERSION
+
+
+logger = logging.getLogger("ai_universe.startup")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Manage application-scoped resources."""
+
+    validate_production_settings()
+
+    await init_db()
+
+    throttle = await create_throttle()
+    app.state.throttle = throttle
+    app.state.email_sender = create_email_sender()
+
+    # The bootstrap helper is a no-op unless all BOOTSTRAP_ADMIN_* variables
+    # are present. It runs after migrations in production and after schema
+    # creation in local development.
+    await ensure_bootstrap_admin()
 
     http_client = create_http_client(
         timeout=settings.api_timeout,
@@ -41,30 +74,75 @@ async def lifespan(app: FastAPI):
 
     try:
         registry.set_http_client(http_client)
+
+        for provider_id in PROVIDER_IDS:
+            config = registry.get_provider_config(provider_id)
+
+            if not (config.enabled and config.has_api_key):
+                continue
+
+            if not ProviderFactory.supports_provider(provider_id):
+                logger.warning(
+                    "Configured provider has no implementation",
+                    extra={"provider": provider_id},
+                )
+                continue
+
+            try:
+                registry.register_configured_provider(provider_id)
+            except ValueError:
+                logger.exception(
+                    "Configured provider could not be registered",
+                    extra={"provider": provider_id},
+                )
+
         yield
     finally:
         registry.set_http_client(None)
         await http_client.aclose()
+        await throttle.aclose()
+        await dispose_db()
 
 
 app = FastAPI(
     title="AI UNIVERSE API",
     description="Central backend for AI UNIVERSE",
-    version="0.4.0",
+    version=APP_VERSION,
     lifespan=lifespan,
 )
 
 
+if settings.trusted_hosts:
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=settings.trusted_hosts,
+    )
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
+    expose_headers=["X-Request-ID"],
 )
+
+app.add_middleware(
+    SecurityHeadersMiddleware,
+    hsts=(
+        settings.environment not in {"development", "testing"}
+        and settings.session_cookie_secure
+    ),
+)
+app.add_middleware(
+    BodySizeLimitMiddleware,
+    max_bytes=settings.max_request_bytes,
+)
+app.add_middleware(RequestIDMiddleware)
+
+install_exception_handlers(app)
+
+app.include_router(v1_router, prefix="/api")
 
 
 lifecycle_manager = ProviderLifecycleManager(registry)
@@ -305,7 +383,7 @@ async def root():
     return {
         "project": "AI UNIVERSE",
         "status": "online",
-        "version": "0.4.0",
+        "version": APP_VERSION,
     }
 
 
@@ -365,6 +443,12 @@ async def get_provider_lifecycle(provider_id: str):
 
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
+    if not settings.enable_legacy_api:
+        raise HTTPException(
+            status_code=404,
+            detail="Legacy API is disabled.",
+        )
+
     try:
         provider = registry.get(request.provider)
         reply = await provider.chat(request.message)
@@ -397,6 +481,12 @@ async def chat(request: ChatRequest):
 )
 async def multi_chat(request: MultiChatRequest):
     """Send one message to multiple providers concurrently."""
+
+    if not settings.enable_legacy_api:
+        raise HTTPException(
+            status_code=404,
+            detail="Legacy API is disabled.",
+        )
 
     tasks = [
         execute_provider_request(

@@ -5,3 +5,11 @@ httpx==0.28.1
 httpcore==1.0.9
 anyio==4.16.0
 python-dotenv==1.2.4
+sqlalchemy[asyncio]==2.1.9
+aiosqlite==0.22.1
+asyncpg==0.32.0
+alembic==1.20.1
+argon2-cffi==25.1.0
+python-multipart==0.0.34
+email-validator==2.4.0
+redis==8.2.0

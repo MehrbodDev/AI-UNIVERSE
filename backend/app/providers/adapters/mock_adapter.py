@@ -56,6 +56,27 @@ class MockAdapter(BaseAdapter):
             "The provider system is working correctly."
         )
 
+        if request.system:
+            content += (
+                "\n\nSystem instructions:\n"
+                + request.system[:4000]
+            )
+
+        earlier_user_messages = [
+            item.content
+            for item in request.history
+            if item.role == "user"
+        ]
+
+        if earlier_user_messages:
+            content += (
+                "\n\nEarlier user messages:\n"
+                + "\n".join(
+                    item[:1000]
+                    for item in earlier_user_messages[-10:]
+                )
+            )
+
         return ProviderResponse(
             content=content,
             provider=self.provider_name,

@@ -20,6 +20,9 @@ def test_app_settings_defaults():
     assert config.environment == "development"
     assert config.debug is False
     assert config.api_timeout == 30
+    assert config.max_context_messages == 20
+    assert config.max_context_chars == 40_000
+    assert config.provider_max_output_tokens == 1024
 
 
 def test_app_settings_environment_variables(monkeypatch):

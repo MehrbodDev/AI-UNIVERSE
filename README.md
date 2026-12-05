@@ -1,432 +1,325 @@
 # AI UNIVERSE
 
-**Multi-AI Command Center**
+**Multi-AI Command Center** — a provider-independent workspace for persistent
+multi-model conversations, response comparison, grounded knowledge work, and
+controlled agent tasks.
 
-AI UNIVERSE is a multi-provider AI workspace designed to bring supported AI services into one unified interface. The project focuses on provider-independent architecture, concurrent model requests, independent response handling, and secure API communication.
+> **Status:** `v0.1.0-alpha` Developer Preview preparation. Internal testing
+> only; not production-ready and not a public beta. No tag or GitHub Release has
+> been created because real email delivery, independent age assurance, live
+> provider verification, production infrastructure, and license/legal review
+> remain open. See `docs/RELEASE_READINESS.md`, `docs/RELEASE_NOTES.md`, and
+> `docs/SECURITY_AUDIT.md`. Provider availability is reported honestly; only
+> Mock is registered by default. External providers are mock-tested only and are
+> never presented as live-verified.
 
-> **Development status:** The initial three implementation stages are complete. The backend includes a provider registry and lifecycle system, concurrent multi-provider orchestration, a Mock provider, and an implemented OpenAI adapter. The frontend includes a multi-provider selection and response-comparison interface. The Mock provider is currently the only registered runtime provider. External provider activation and integration verification are postponed. End-to-end validation and production-readiness work remain before a public beta.
-
-## Project goals
-
-- Provide a unified workspace for supported AI services.
-- Compare responses from different AI models.
-- Support concurrent requests to multiple providers.
-- Build a provider-independent backend architecture.
-- Provide secure and maintainable communication with external APIs.
-- Introduce usage limits, cost controls, and privacy safeguards before public deployment.
-
-## Provider catalog
-
-AI UNIVERSE currently tracks the following 11 planned external providers:
-
-1. OpenAI
-2. Google Gemini
-3. xAI Grok
-4. Microsoft Copilot
-5. DeepSeek
-6. Alibaba Qwen
-7. Anthropic Claude
-8. Z.ai GLM
-9. Moonshot AI Kimi
-10. Mistral AI
-11. Perplexity
-
-The provider catalog represents planned integrations, not active connections.
-
-Every provider must pass technical, API availability, regional, licensing, age-policy, and authorization checks before activation.
-
-### Current provider status
-
-| Provider | Implementation | Runtime status |
-|---|---|---|
-| Mock | Implemented | Registered and available for testing |
-| OpenAI API | Adapter and factory implemented | Not registered |
-| Other 10 providers | Planned | Not implemented |
-
-The project currently uses Mock for multi-provider orchestration testing. External provider activation and integration verification are postponed.
-
-A provider listed in the catalog is not necessarily connected or operational.
-
-## Current implementation
+## What is implemented
 
 ### Backend
 
-The backend is built with FastAPI and includes:
+- FastAPI application with legacy `/api` endpoints and a versioned `/api/v1`
+  API.
+- SQLAlchemy async persistence with Alembic migrations (SQLite for local/test,
+  PostgreSQL for production).
+- Account system: registration, login, logout, Argon2 password hashing, opaque
+  server-side sessions, session expiry/revocation, single-use email verification
+  tokens, password reset tokens, role-based access control. Login requires a
+  verified email; registration does not create a session.
+- Provider-independent email delivery with disabled, console, and SMTP
+  transports; verification, reset, and invitation emails; fake-transport tests;
+  production requires TLS-enabled SMTP.
+- Controlled-beta invitations: admin-created, hashed, expiring, single-use,
+  email-delivered, revocable; invite acceptance creates a verified account.
+- Admin API and UI for invitations, users, and usage.
+- Administrator access changes revoke existing sessions on deactivation or demotion; last-active-admin protection uses database-specific locking (SQLite concurrency-tested; PostgreSQL has not been live-integration-tested).
+- CSRF protection, Redis-backed login/password-reset/verification/registration
+  throttling, request-size limits, trusted-host checks, security headers,
+  request correlation IDs, sanitized validation/error responses, and
+  fail-closed production configuration checks.
+- Server-enforced adult eligibility (18+) for both registration and bootstrap
+  administrator creation.
+- Persistent conversations and messages with ownership isolation, search,
+  pagination, rename, delete, retry, bounded provider-specific context, and
+  history opt-out.
+- Concurrent 1–5 provider orchestration with independent failures, stable
+  ordering, timeouts, duration, and token usage when reported.
+- Per-minute and daily request quotas plus optional monthly spend limits with
+  explicit cost-known flags, conservative reservations, and unknown-cost
+  blocking. Unknown external cost is never treated as zero.
+- Provider status API that separates implementation, configuration,
+  registration, availability, mock testing, and live verification. No external
+  provider is marked live-verified.
+- Knowledge Base: UTF-8 document upload (`.txt`, `.md`, `.markdown`, `.json`),
+  size/type validation, search, deletion, keyword retrieval, and grounded
+  answers with citations.
+- Controlled agents: templates, configuration, enable/disable, execution
+  history, and no tool/shell/network access.
+- Account preferences, data export, session management, and account deletion.
+- Admin APIs for users and global usage.
+- Existing secure HTTP transport is preserved: TLS verification, hostname
+  checks, DNS/IP validation, SSRF prevention, no redirects, `trust_env=False`.
 
-- `GET /` — Backend root and version information
-- `GET /api/health` — Backend health check
-- `GET /api/providers` — Registered providers
-- `GET /api/providers/catalog` — Provider catalog
-- `GET /api/providers/lifecycle` — Provider lifecycle information
-- `POST /api/chat` — Single-provider chat
-- `POST /api/chat/multi` — Concurrent multi-provider chat
+### Frontend
 
-The backend architecture includes:
+- Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4.
+- Routes: `/`, `/chat`, `/arena`, `/research`, `/classroom`, `/code-studio`,
+  `/knowledge`, `/creative`, `/agents`, `/settings`, `/account`, `/login`,
+  `/register`, `/forgot-password`, `/verify-email`, `/invite`, `/admin`.
+- Responsive application shell, authentication state, sign-in gate, persisted
+  conversations, provider selection, independent response cards, copy, retry,
+  rename/delete, usage display, preferences, sessions, export, deletion, and
+  document/agent workflows.
+- `NEXT_PUBLIC_API_BASE_URL` is the single configurable API base URL.
 
-- Provider abstraction through `BaseProvider`
-- Provider registration and lookup through `ProviderRegistry`
-- Provider creation through `ProviderFactory`
-- Provider lifecycle validation
-- Pydantic-based request and response schemas
-- Independent result and error handling
-- Shared asynchronous HTTP client infrastructure
-- Centralized network security configuration
-- Structured provider error handling
+## What is not implemented or is blocked
 
-### Provider registry and lifecycle
+| Item | State | Reason |
+| --- | --- | --- |
+| Email delivery | Implemented interface | SMTP transport exists and is tested with a fake server; **real SMTP delivery is unvalidated** |
+| Government-grade age assurance | Not implemented | Requires an approved vendor/legal review; registration is self-declared |
+| Production public registration | Blocked | Startup validation rejects it until email delivery and approved age assurance exist |
+| OpenAI live verification | Requires credentials | Adapter/factory/tests exist; live calls need an authorized key |
+| Copilot | Planned | No supported official API integration implemented |
+| Gemini, Claude, DeepSeek, Grok, Qwen, Kimi, Mistral, GLM, Perplexity | Adapters implemented | Mock-tested only; live verification and authorization pending |
+| Browser E2E suite | Implemented | 9 Chromium journeys; deeper component-level coverage remains |
+| MFA, WAF, edge rate limits | Not implemented | Production hardening backlog |
+| Localized UI | Preference stored only | No translations yet |
+| Image/audio/video generation | Not exposed | No authorized provider configured |
+| Code execution | Deliberately absent | Server execution is unsafe without a separate sandbox |
 
-The provider registry and lifecycle system supports:
-
-- Provider registration and lookup
-- Provider configuration validation
-- Provider availability checks
-- Runtime lifecycle status reporting
-- Separation between catalog entries and registered providers
-- Mock provider registration without external API credentials
-
-The Mock provider is currently the only registered runtime provider.
-
-### Multi-provider orchestration
-
-The multi-chat endpoint accepts requests targeting between 2 and 5 providers.
-
-Example request:
-
-```json
-{
-  "message": "What is artificial intelligence?",
-  "providers": ["mock", "openai"]
-}
-```
-
-This example demonstrates the request format. Both providers must be registered and available for successful execution.
-
-The backend:
-
-- Runs provider requests concurrently.
-- Keeps each provider result independent.
-- Reports successful and failed requests separately.
-- Returns provider and model information.
-- Provides structured error information.
-- Handles unregistered providers.
-- Handles invalid provider responses.
-- Isolates unexpected provider exceptions.
-- Prevents one provider failure from hiding other results.
-- Preserves compatibility with the existing single-provider chat endpoint.
-
-The endpoint supports a maximum of five providers per request.
-
-### OpenAI integration
-
-The project contains an OpenAI adapter based on the official Responses API.
-
-Implemented capabilities include:
-
-- Configurable API key
-- Configurable model
-- Configurable timeout
-- Optional base URL
-- Shared HTTP client injection
-- Response parsing and validation
-- Provider-specific error handling
-- Secure handling of API credentials
-- `store: false` in Responses API requests
-
-The adapter and factory are implemented, but OpenAI is not currently registered in the active provider registry.
-
-External API activation and integration verification are postponed.
-
-### HTTP and network security
-
-The backend includes shared infrastructure for outbound HTTP communication.
-
-Current implementation focuses on:
-
-- Centralized HTTP client configuration
-- TLS certificate verification
-- Hostname validation
-- DNS validation and secure transport controls
-- Timeout configuration validation
-- Consistent provider transport behavior
-- HTTP client lifecycle management
-- Restricted redirect behavior
-- Controlled retry handling
-- Automated security and transport integration tests
-
-Dependency upgrades should be accompanied by compatibility and security test runs.
-
-## Frontend
-
-The frontend is built using:
-
-- Next.js App Router
-- React
-- TypeScript
-- Tailwind CSS
-
-The current frontend includes a multi-provider testing and response-comparison interface.
-
-Implemented functionality includes:
-
-- Dashboard navigation into the multi-provider chat workspace
-- Live registered-provider status on the dashboard
-- A shared, configurable API base URL for the dashboard and chat workspace
-- Provider catalog, lifecycle, and registration information
-- Provider selection with a minimum of 2 and a maximum of 5 providers
-- Concurrent multi-provider request submission
-- Independent provider response cards
-- Per-provider success and failure status
-- Structured error information, including retry metadata when available
-- Loading and request-state handling
-- Chat history within the current page session
-- Clear-chat control
-- Validation of provider metadata and multi-provider API responses
-
-Providers that are listed but not registered can be selected to exercise orchestration and error-isolation behavior. They do not produce real AI responses unless they are implemented, configured, and registered.
-
-The frontend currently reflects the backend runtime state: Mock is available, while external providers remain planned or inactive.
-
-Automated frontend checks have passed. Manual end-to-end verification remains part of the pre-beta validation work.
-
-## Technology stack
-
-- **Frontend:** Next.js, React, TypeScript, Tailwind CSS
-- **Backend:** Python, FastAPI, Pydantic, HTTPX, Uvicorn
-- **HTTP transport:** HTTPX and HTTPCore
-- **Testing:** pytest
-- **Tooling:** Git, GitHub, Visual Studio Code
-
-## Repository structure
+## Architecture
 
 ```text
 AI-UNIVERSE/
 ├── backend/
 │   ├── app/
-│   │   ├── core/
-│   │   │   ├── http_client.py
-│   │   │   └── network_security.py
-│   │   ├── config/
-│   │   ├── providers/
-│   │   │   └── adapters/
-│   │   ├── schemas/
+│   │   ├── api/v1/          # versioned routers
+│   │   ├── auth/            # passwords, sessions, eligibility
+│   │   ├── core/            # HTTP client, network security, middleware
+│   │   ├── db/              # SQLAlchemy models and sessions
+│   │   ├── providers/       # registry, factory, lifecycle, adapters
+│   │   ├── schemas/         # Pydantic contracts
+│   │   ├── services/        # orchestration, persistence, usage, knowledge
 │   │   └── main.py
+│   ├── migrations/          # Alembic
 │   ├── tests/
-│   │   ├── test_core/
-│   │   ├── test_api/
-│   │   └── test_providers/
 │   ├── requirements.txt
 │   └── requirements-dev.txt
 ├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   └── app/
-│   ├── package.json
-│   ├── package-lock.json
-│   └── next.config.ts
-├── .gitattributes
-├── .gitignore
-└── README.md
+│   ├── src/app/             # all routes
+│   ├── src/components/      # shell, workspace, provider selector
+│   ├── src/lib/             # API client, types, hooks
+│   └── package.json
+├── docs/
+├── .github/workflows/ci.yml
+├── CHANGELOG.md
+├── VERSION
+└── docker-compose.yml
 ```
 
-## Run locally
+See `docs/ARCHITECTURE.md` for details.
 
-### Backend
+## Quick start
 
-Open PowerShell:
+### 1. Backend
 
-```powershell
-cd "$HOME\AI-UNIVERSE\backend"
-
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8010
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env       # edit for your environment
+alembic upgrade head
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8010
 ```
 
-Backend health:
+For local development, `AUTO_CREATE_SCHEMA=true` is available as an alternative
+to Alembic, but migrations remain the production path.
 
-`http://127.0.0.1:8010/api/health`
+Health: `http://127.0.0.1:8010/api/health`
+Readiness: `http://127.0.0.1:8010/api/v1/system/ready`
+Docs: `http://127.0.0.1:8010/docs`
 
-Interactive API documentation:
+The first administrator is created from `BOOTSTRAP_ADMIN_EMAIL`,
+`BOOTSTRAP_ADMIN_PASSWORD`, and `BOOTSTRAP_ADMIN_DATE_OF_BIRTH` when
+`AUTO_CREATE_SCHEMA=true`. Rotate the password after first login.
 
-`http://127.0.0.1:8010/docs`
+### 2. Frontend
 
-### Frontend
-
-Open a second terminal:
-
-```powershell
-cd "$HOME\AI-UNIVERSE\frontend"
-
+```bash
+cd frontend
 npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
-Frontend:
-
-`http://localhost:3000`
-
-The frontend API base URL should point to the local backend:
+Open `http://127.0.0.1:3000`.
 
 ```dotenv
-NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010/api
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010/api/v1
 ```
 
-Place this configuration in `frontend/.env.local`. A ready-to-copy template is
-available at `frontend/.env.example`.
+### 3. Tests and checks
 
-## Environment configuration
+```bash
+cd backend
+python -m pytest
+python -m pip check
 
-Provider settings are loaded from `backend/.env`. Start from the safe template
-at `backend/.env.example` and fill in only the credentials you are authorized
-to use.
-
-OpenAI configuration uses the following environment variable names:
-
-```dotenv
-AI_UNIVERSE_OPENAI_ENABLED=false
-AI_UNIVERSE_OPENAI_API_KEY=
-AI_UNIVERSE_OPENAI_MODEL=
-AI_UNIVERSE_OPENAI_TIMEOUT=30
-```
-
-These are example values, not active credentials.
-
-Important:
-
-- Never commit `.env` files.
-- Never put API keys in frontend code.
-- Never paste API keys into source files or public issue trackers.
-- Only use credentials with valid authorization from the account owner.
-- Do not activate a provider until its required checks have passed.
-
-## Tests and quality checks
-
-### Backend tests
-
-Run the complete backend test suite:
-
-```powershell
-cd "$HOME\AI-UNIVERSE\backend"
-
-.\.venv\Scripts\python.exe -m pytest
-```
-
-**Latest verified backend test result (November 26, 2026):**
-
-- Total tests: 446
-- Passed: 446
-- Failed: 0
-- Skipped: 0
-
-The test suite includes coverage for:
-
-- API endpoints
-- Provider registry and lifecycle
-- Provider adapters and contracts
-- Multi-provider orchestration
-- HTTP client behavior
-- Network security
-- Secure transport
-- Error handling and retry behavior
-
-The latest test run reported one non-blocking Starlette deprecation warning related to HTTPX compatibility.
-
-### Backend dependency validation
-
-```powershell
-cd "$HOME\AI-UNIVERSE\backend"
-
-.\.venv\Scripts\python.exe -m pip check
-```
-
-### Frontend checks
-
-```powershell
-cd "$HOME\AI-UNIVERSE\frontend"
-
+cd ../frontend
 npm run typecheck
 npm run lint
 npm run build
 ```
 
-The TypeScript check, ESLint, and production build completed successfully during the latest frontend validation.
+## Provider catalog status
 
-## Security and usage principles
+| Provider | Code | Runtime |
+| --- | --- | --- |
+| Mock | Implemented | Registered |
+| OpenAI | Adapter + factory implemented | Registered only with valid config |
+| Gemini | Adapter + factory implemented | Registered only with valid config; live verification pending |
+| Claude | Adapter + factory implemented | Registered only with valid config; live verification pending |
+| DeepSeek, Grok, Qwen, Kimi, Mistral, GLM, Perplexity | OpenAI-compatible adapters + factory implemented | Registered only with valid config; live verification pending |
+| Copilot | Planned | No supported official integration implemented |
 
-- Keep provider API keys on the backend only.
-- Never commit `.env` files, credentials, or tokens.
-- Do not expose secrets in frontend code or browser responses.
-- Verify TLS certificates for external HTTPS connections.
-- Use explicit and validated timeout settings for outbound requests.
-- Manage shared HTTP clients through their intended application lifecycle.
-- Integrate providers only through authorized official APIs.
-- Respect provider terms, licensing, age requirements, and regional restrictions.
-- Do not silently switch users to paid providers or paid endpoints.
-- Apply authentication, per-user quotas, rate limits, and cost controls before public production use.
-- Do not depend on local model runtimes or user GPUs.
+Adapters are covered by mocked HTTP tests. No live external provider call was
+made. A provider appearing in the catalog is not evidence that it is connected.
 
-### Age eligibility
+## Configuration
 
-AI UNIVERSE is intended exclusively for adults aged 18 and older.
+All provider credentials are backend environment variables. The full template is
+`backend/.env.example`. Key production values:
 
-Access restrictions must be implemented and enforced before public availability. Users below the age of 18 are not eligible to use the product.
+```dotenv
+APP_ENV=production
+AUTO_CREATE_SCHEMA=false
+DATABASE_URL=postgresql+asyncpg://...
+ALLOW_PUBLIC_REGISTRATION=false
+SESSION_COOKIE_SECURE=true
+EXPOSE_DEV_TOKENS=false
+REDIS_URL=redis://your-redis:6379/0
+CORS_ORIGINS=https://your-frontend.example
+APP_BASE_URL=https://your-frontend.example
+EMAIL_BACKEND=smtp
+EMAIL_FROM=no-reply@your-domain.example
+SMTP_HOST=smtp.your-provider.example
+SMTP_PORT=587
+SMTP_USERNAME=...
+SMTP_PASSWORD=...
+SMTP_STARTTLS=true
+SMTP_SSL=false
+```
 
-Provider-specific age requirements and regional restrictions must also be respected.
+Production startup fails closed unless cookies are secure, development tokens
+are disabled, public registration is disabled, Redis is configured, the app and
+CORS origins use HTTPS, debug is off, and Alembic (not auto-create) manages the
+schema.
 
-## Development roadmap
+OpenAI:
 
-### Stage 1 — Provider Registry and Lifecycle
+```dotenv
+AI_UNIVERSE_OPENAI_ENABLED=true
+AI_UNIVERSE_OPENAI_API_KEY=...
+AI_UNIVERSE_OPENAI_MODEL=gpt-4.1-mini
+AI_UNIVERSE_OPENAI_TIMEOUT=30
+```
 
-- Implement provider registration and lookup.
-- Validate provider configuration.
-- Implement provider lifecycle checks.
-- Separate catalog entries from active runtime providers.
-- Support Mock provider registration and testing.
+If `MONTHLY_SPEND_LIMIT_USD` is set, every external model must have a
+`reserve_usd` entry in `PROVIDER_PRICING_JSON`; otherwise external requests are
+rejected rather than bypassing the limit. Unknown costs are flagged and block
+further external spending until reviewed.
 
-**Status: Completed.**
+Never commit `.env`, tokens, keys, or local databases. The root `.gitignore`
+explicitly excludes `provider_security_review.txt`; it must never be published.
 
-### Stage 2 — Multi-Provider Backend Orchestration
+## Security and privacy
 
-- Implement concurrent multi-provider requests.
-- Support 2 to 5 providers per request.
-- Isolate individual provider failures.
-- Validate provider responses.
-- Handle unexpected provider exceptions.
-- Preserve the legacy single-provider chat endpoint.
-- Add automated orchestration tests.
+See `docs/SECURITY.md` and `docs/PRIVACY_DRAFT.md`. Highlights:
 
-**Status: Completed.**
+- Passwords use Argon2id; only session-token hashes are stored.
+- Email verification is required before login; verification/reset tokens are
+  hashed, expire, are single-use, and resending invalidates older tokens.
+- State-changing requests require CSRF validation.
+- Authentication throttling uses Redis in production; startup fails without it.
+- Users can only access their own conversations, documents, agents, and usage.
+- Knowledge uploads are type/size validated and never executed.
+- Provider API keys never reach the browser.
+- Provider errors and validation errors are sanitized.
+- External providers receive prompts only when the user selects them.
+- Unknown provider costs are never treated as zero.
 
-### Stage 3 — Frontend Comparison UI and Automated MVP Validation
+## Adult-only eligibility
 
-- Implement the multi-provider comparison interface.
-- Present independent provider responses.
-- Display loading, success, and error states.
-- Validate frontend and backend API integration.
-- Complete frontend TypeScript, lint, and production-build checks.
-- Validate provider selection and response parsing.
+AI UNIVERSE is intended for adults aged 18 and older. Registration requires a
+server-validated date of birth and an explicit attestation; bootstrap
+administrator creation applies the same date/age checks. This is self-declared,
+not government-ID-grade assurance. Production startup rejects public
+registration until email delivery and approved age assurance are configured.
 
-**Status: Implementation completed.**
+## Testing status
 
-Manual end-to-end testing and production-readiness checks remain outstanding before a public beta can be considered.
+Latest local and CI evidence for this release pass:
 
-### Future development
+- Backend: **604 tests passed, 1 skipped** (`python -m pytest -q`), dependency
+  check clean. The skip is the real-Redis test because this host has no local
+  Redis server.
+- Migrations: all three upgrade, downgrade, and re-upgrade on SQLite and
+  PostgreSQL.
+- Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
+- End-to-end: **9 Playwright Chromium journeys passed locally**; CI is the
+  authoritative browser run.
+- CI: Backend, Frontend, Browser E2E, PostgreSQL, Redis, and Docker Compose jobs
+  are configured. Check the current commit's checks for the exact result.
+- API persistence: covered across a fresh application lifespan.
 
-- Perform manual end-to-end testing across the frontend and backend.
-- Review authentication and access-control requirements.
-- Review rate limits, per-user quotas, and cost controls.
-- Complete privacy, security, age, licensing, and regional-policy reviews.
-- Verify official API availability and requirements.
-- Activate eligible external providers when integration work resumes.
-- Test multi-provider requests with real services.
-- Implement persistent chat history.
-- Prepare production deployment.
-- Conduct a public beta readiness review.
+Exact commands are in `docs/TESTING.md`. Local success is not a substitute for
+the CI run on the final commit.
 
-External provider activation is intentionally postponed and is not a requirement for completing the current three implementation stages.
+## Deployment readiness
 
-## Project information
+Not production-ready. Dockerfiles and `docker-compose.yml` are provided for
+local evaluation. CI builds both images and starts the Compose stack with Redis,
+but this is not a production deployment. Compose publishes the frontend and API
+only on loopback, and the frontend runtime image installs production
+dependencies only.
 
-- **Name:** AI UNIVERSE
-- **Type:** Multi-AI platform
-- **Status:** Active development
-- **Target audience:** Adults aged 18 and older
-- **Repository:** https://github.com/MehrbodDev/AI-UNIVERSE
+Before public use: configure PostgreSQL, HTTPS, secret management, real email
+delivery, approved age assurance, edge rate limiting, backups, monitoring,
+alerting, restore drills, and legal review.
+
+## Release status
+
+- Version: `0.1.0-alpha` (`VERSION`, `CHANGELOG.md`,
+  `docs/RELEASE_NOTES.md`).
+- Tag: none.
+- GitHub Release: none.
+- Reason: release blockers remain open. See `docs/RELEASE_READINESS.md`.
+
+## Documentation
+
+- `docs/ARCHITECTURE.md`
+- `docs/API.md`
+- `docs/SECURITY.md`
+- `docs/SECURITY_AUDIT.md`
+- `docs/THREAT_MODEL.md`
+- `docs/RELEASE_READINESS.md`
+- `docs/DATABASE.md`
+- `docs/DEPLOYMENT.md`
+- `docs/PROVIDER_INTEGRATION.md`
+- `docs/TESTING.md`
+- `docs/TROUBLESHOOTING.md`
+- `docs/PRIVACY_DRAFT.md`
+- `docs/TERMS_DRAFT.md`
+- `docs/CONTRIBUTING.md`
+- `docs/CI.md` — workflow details, evidence, and branch-protection guidance
+- `docs/RELEASE_NOTES.md` — `v0.1.0-alpha` preview notes
+- `CHANGELOG.md`
+- `VERSION`
+
+## License
+
+No software license has been selected. The repository owner must make that
+decision before external distribution. Until a license is selected, no license
+is granted. This is a release blocker, not an oversight to be papered over with
+an invented license file.
