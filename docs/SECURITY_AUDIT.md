@@ -364,5 +364,21 @@ configuration before building.
 - Adult eligibility remains self-declared.
 - No external provider has been live-verified.
 - Application spend reservations are not provider-enforced hard caps.
+- `reserve_spend` commits the caller's whole session when it persists expired
+  reservation accounting. Current callers invoke it before adding unrelated
+  rows, but it is not a general-purpose nested transaction.
+- SQLite ignores `SELECT ... FOR UPDATE`. Administrator updates take
+  `BEGIN IMMEDIATE`, and spend reservations use a row-touch write lock, but
+  SQLite deployments can still surface lock contention under multi-process
+  load. Production should use PostgreSQL, or SQLite WAL/busy-timeout/retry
+  tuning.
+- On SQLite, `_lock_admin_membership` commits the request session once before
+  `BEGIN IMMEDIATE`. `update_user` calls it before staging any writes, so the
+  commit is currently a no-op; keep that ordering if the helper is reused.
+- There is no request-level idempotency key. A client retry can create a second
+  reservation and a second provider call.
+- Reservation expiry is not period-filtered, and settlement returns early when
+  the current month's budget row is absent. Cross-month requests can therefore
+  be attributed to the newer budget.
 - MFA, WAF, edge rate limiting, production secret management, backups,
   monitoring, and incident response remain outstanding.

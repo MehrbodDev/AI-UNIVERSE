@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import AuthContext, require_admin, require_csrf
@@ -73,6 +73,37 @@ async def list_users(
     )
 
 
+async def _lock_admin_membership(db: AsyncSession) -> list[User]:
+    """Lock the administrator set while membership changes are evaluated.
+
+    Precondition: call this before staging any writes in ``db``. SQLite cannot
+    start an IMMEDIATE transaction while the session's transaction is still
+    open, so this helper commits whatever is pending before taking the write
+    lock. ``update_user`` calls it before mutating the target, which keeps that
+    commit a no-op for the only current caller.
+
+    PostgreSQL row-locks every current administrator. SQLite ignores
+    ``FOR UPDATE``, so an IMMEDIATE transaction takes its database-wide write
+    lock before any administrator state is read.
+    """
+
+    is_sqlite = db.get_bind().dialect.name == "sqlite"
+
+    if is_sqlite:
+        # Precondition: no route-level writes are staged yet, so this ends the
+        # implicit read transaction without persisting unrelated state.
+        await db.commit()
+        await db.execute(text("BEGIN IMMEDIATE"))
+
+    statement = select(User).where(User.role == "admin").order_by(User.id)
+
+    if not is_sqlite:
+        statement = statement.with_for_update()
+
+    result = await db.execute(statement)
+    return list(result.scalars().all())
+
+
 @router.patch("/users/{user_id}", response_model=AdminUserPublic)
 async def update_user(
     user_id: str,
@@ -96,6 +127,8 @@ async def update_user(
             detail="You cannot remove your own administrator access.",
         )
 
+    admin_members = await _lock_admin_membership(db)
+
     user = await db.get(User, user_id)
 
     if user is None:
@@ -104,18 +137,21 @@ async def update_user(
             detail="User not found.",
         )
 
-    changes = payload.model_dump(exclude_unset=True)
-    next_role = changes.get("role", user.role)
-    next_active = changes.get("is_active", user.is_active)
+    await db.refresh(user)
 
-    if user.role == "admin" and (
+    changes = payload.model_dump(exclude_unset=True)
+    next_role = changes.get("role") or user.role
+    next_active = changes.get("is_active")
+
+    if next_active is None:
+        next_active = user.is_active
+
+    if user.role == "admin" and user.is_active and (
         next_role != "admin" or next_active is False
     ):
-        active_admins = await db.scalar(
-            select(func.count())
-            .select_from(User)
-            .where(User.role == "admin", User.is_active.is_(True))
-        ) or 0
+        active_admins = sum(
+            1 for admin in admin_members if admin.is_active
+        )
 
         if active_admins <= 1:
             raise HTTPException(
@@ -123,11 +159,17 @@ async def update_user(
                 detail="At least one active administrator is required.",
             )
 
+    was_admin = user.role == "admin"
+    was_active = user.is_active
+
     for field, value in changes.items():
         if value is not None:
             setattr(user, field, value)
 
-    if next_role != "admin" or next_active is False:
+    loses_admin = was_admin and next_role != "admin"
+    deactivated = was_active and next_active is False
+
+    if loses_admin or deactivated:
         await db.execute(
             update(AuthSession)
             .where(

@@ -261,12 +261,25 @@ async def reserve_spend(
         )
     )
 
-    for expired in expired_result.scalars().all():
+    expired_reservations = expired_result.scalars().all()
+
+    for expired in expired_reservations:
         # A crashed/cancelled request may already have incurred external cost.
         # Conservatively charge the reservation and mark the month unaccounted.
         budget.settled_usd += expired.amount_usd
         budget.unknown_cost = True
         expired.status = "expired"
+
+    if expired_reservations:
+        # Persist the conservative accounting before the fail-closed check
+        # below. Otherwise the rollback triggered by the raised HTTPException
+        # would leave the reservations "reserved", so every later request would
+        # repeat this path and charge them again.
+        #
+        # This commits the caller's whole session. Every current caller invokes
+        # reserve_spend before adding unrelated rows; keep that invariant.
+        await db.commit()
+        await db.refresh(budget)
 
     reserved = await db.scalar(
         select(func.coalesce(func.sum(UsageReservation.amount_usd), 0.0))

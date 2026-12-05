@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import select
 
 from app.config.settings import settings
 from app.db.base import Base
-from app.db.models import User
+from app.db.models import UsageBudget, UsageReservation, User
 from app.db.session import SessionLocal, engine
 from app.providers.base import BaseProvider
 from app.providers.registry import registry
@@ -74,6 +75,89 @@ async def test_unknown_external_cost_blocks_spend_limit(monkeypatch):
             assert summary.unknown_cost_present is False
     finally:
         registry.unregister(provider.provider_name)
+
+
+@pytest.mark.asyncio
+async def test_expired_reservation_is_persisted_before_blocking(monkeypatch):
+    """A crashed request's reservation must be charged once, not forever.
+
+    Processing an expired reservation marks the month unaccounted and raises
+    immediately. That accounting has to be committed before the exception is
+    raised; otherwise the rollback restores the reservation to "reserved" and
+    every later request repeats the same charge and fails closed forever.
+    """
+
+    email = f"expired-{uuid.uuid4().hex}@example.com"
+    now = datetime.now(timezone.utc)
+    period = now.strftime("%Y-%m")
+
+    monkeypatch.setattr(settings, "monthly_spend_limit_usd", 1.0)
+    monkeypatch.setattr(
+        "app.services.usage.utcnow",
+        lambda: now,
+    )
+
+    async with SessionLocal() as db:
+        user = User(
+            email=email,
+            password_hash="test-only-hash",
+            date_of_birth=date(2000, 1, 1),
+            email_verified_at=now,
+        )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+
+        db.add(
+            UsageBudget(
+                user_id=user.id,
+                period=period,
+                settled_usd=0.0,
+                unknown_cost=False,
+            )
+        )
+        reservation = UsageReservation(
+            user_id=user.id,
+            amount_usd=0.25,
+            status="reserved",
+            created_at=now - timedelta(minutes=10),
+            expires_at=now - timedelta(minutes=1),
+        )
+        db.add(reservation)
+        await db.commit()
+        reservation_id = reservation.id
+        user_id = user.id
+
+        with pytest.raises(HTTPException) as error:
+            await reserve_spend(db, user, ["mock"])
+
+        assert error.value.status_code == 503
+
+    # A later request must not charge the same expired reservation again.
+    async with SessionLocal() as db:
+        user = await db.get(User, user_id)
+        assert user is not None
+
+        with pytest.raises(HTTPException) as repeated:
+            await reserve_spend(db, user, ["mock"])
+
+        assert repeated.value.status_code == 503
+        assert "costs are unknown" in repeated.value.detail.lower()
+
+    async with SessionLocal() as db:
+        stored = await db.get(UsageReservation, reservation_id)
+        stored_budget = await db.scalar(
+            select(UsageBudget).where(
+                UsageBudget.user_id == user_id,
+                UsageBudget.period == period,
+            )
+        )
+
+        assert stored is not None
+        assert stored.status == "expired"
+        assert stored_budget is not None
+        assert stored_budget.unknown_cost is True
+        assert stored_budget.settled_usd == pytest.approx(0.25)
 
 
 def test_unpriced_external_usage_is_marked_unknown_and_blocks_limit(
