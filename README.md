@@ -261,7 +261,7 @@ registration until email delivery and approved age assurance are configured.
 
 Latest local and CI evidence for this release pass:
 
-- Backend: **604 tests passed, 1 skipped** (`python -m pytest -q`), dependency
+- Backend: **616 tests passed, 1 skipped** (`python -m pytest -q`), dependency
   check clean. The skip is the real-Redis test because this host has no local
   Redis server.
 - Migrations: all three upgrade, downgrade, and re-upgrade on SQLite and
@@ -269,8 +269,7 @@ Latest local and CI evidence for this release pass:
 - Frontend: `npm run typecheck`, `npm run lint`, and `npm run build` pass.
 - End-to-end: **9 Playwright Chromium journeys passed locally**; CI is the
   authoritative browser run.
-- CI: Backend, Frontend, Browser E2E, PostgreSQL, Redis, and Docker Compose jobs
-  are configured. Check the current commit's checks for the exact result.
+- CI: All six jobs passed on commit `b01a4b7` (Backend, Frontend, Browser E2E, PostgreSQL, Redis, and Docker Compose). See [the GitHub Actions run](https://github.com/MehrbodDev/AI-UNIVERSE/actions/runs/47498511035).
 - API persistence: covered across a fresh application lifespan.
 
 Exact commands are in `docs/TESTING.md`. Local success is not a substitute for
