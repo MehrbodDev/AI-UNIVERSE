@@ -31,6 +31,7 @@ controlled agent tasks.
 - Controlled-beta invitations: admin-created, hashed, expiring, single-use,
   email-delivered, revocable; invite acceptance creates a verified account.
 - Admin API and UI for invitations, users, and usage.
+- Administrator access changes revoke existing sessions on deactivation or demotion; last-active-admin protection uses database-specific locking (SQLite concurrency-tested; PostgreSQL has not been live-integration-tested).
 - CSRF protection, Redis-backed login/password-reset/verification/registration
   throttling, request-size limits, trusted-host checks, security headers,
   request correlation IDs, sanitized validation/error responses, and
