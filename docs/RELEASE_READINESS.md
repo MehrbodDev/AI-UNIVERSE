@@ -18,7 +18,7 @@ production infrastructure, and legal/license review remain unresolved.
 
 ## Evidence reviewed
 
-- Full backend suite: **604 passed, 1 skipped**, 1 upstream Starlette
+- Full backend suite: **616 passed, 1 skipped**, 1 upstream Starlette
   deprecation warning. The skip is the real-Redis test because this host has no
   local Redis server.
 - Frontend: TypeScript, ESLint, and production build passed.
@@ -68,7 +68,7 @@ production infrastructure, and legal/license review remain unresolved.
 | SMTP delivery validated to real mailboxes | BLOCKED |
 | Independently verified adult eligibility | BLOCKED |
 | Live provider verification | BLOCKED |
-| CI workflow active with successful run | PASS on prior commit; final-SHA run pending |
+| CI workflow active with successful run | PASS on b01a4b7; CI for current head c384795 pending |
 | PR created and reviewed | DRAFT [#2](https://github.com/MehrbodDev/AI-UNIVERSE/pull/2) |
 | Production secrets/TLS/edge controls configured | NOT DONE |
 | Legal/privacy/provider reviews complete | NOT DONE |

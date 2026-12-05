@@ -8,7 +8,7 @@ python -m pytest
 python -m pip check
 ```
 
-Current local result: **604 passed, 1 skipped**. The suite covers the original
+Current local result: **616 passed, 1 skipped** (latest reported local run). The suite covers the original
 provider, lifecycle, transport, network security, and orchestration tests plus
 new coverage for:
 
