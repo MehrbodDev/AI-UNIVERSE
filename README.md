@@ -2,431 +2,176 @@
 
 **Multi-AI Command Center**
 
-AI UNIVERSE is a multi-provider AI workspace designed to bring supported AI services into one unified interface. The project focuses on provider-independent architecture, concurrent model requests, independent response handling, and secure API communication.
+AI UNIVERSE is a centralized platform for working with multiple AI providers through a unified interface. It is designed to make AI services easier to access, manage, and compare.
 
-> **Development status:** The initial three implementation stages are complete. The backend includes a provider registry and lifecycle system, concurrent multi-provider orchestration, a Mock provider, and an implemented OpenAI adapter. The frontend includes a multi-provider selection and response-comparison interface. The Mock provider is currently the only registered runtime provider. External provider activation and integration verification are postponed. End-to-end validation and production-readiness work remain before a public beta.
+> **Status: Internal Testing Only — v0.1.0-alpha**
+>
+> This project is an early developer preview. It is not production-ready and is not currently intended for public use.
 
-## Project goals
+## Overview
 
-- Provide a unified workspace for supported AI services.
-- Compare responses from different AI models.
-- Support concurrent requests to multiple providers.
-- Build a provider-independent backend architecture.
-- Provide secure and maintainable communication with external APIs.
-- Introduce usage limits, cost controls, and privacy safeguards before public deployment.
+AI UNIVERSE aims to provide a unified environment for interacting with multiple AI services, managing provider configurations, and monitoring usage.
 
-## Provider catalog
+The project focuses on:
 
-AI UNIVERSE currently tracks the following 11 planned external providers:
+- A unified interface for multiple AI providers
+- Provider configuration and connection management
+- Centralized usage tracking
+- Administrative controls
+- Secure session and access management
+- A modular architecture for future provider integrations
 
-1. OpenAI
-2. Google Gemini
-3. xAI Grok
-4. Microsoft Copilot
-5. DeepSeek
-6. Alibaba Qwen
-7. Anthropic Claude
-8. Z.ai GLM
-9. Moonshot AI Kimi
-10. Mistral AI
-11. Perplexity
+## Supported AI Providers
 
-The provider catalog represents planned integrations, not active connections.
+The project currently targets the following providers:
 
-Every provider must pass technical, API availability, regional, licensing, age-policy, and authorization checks before activation.
+| Provider | Integration status |
+|---|---|
+| OpenAI / ChatGPT | Adapter available; live verification pending |
+| Google Gemini | Planned / pending verification |
+| Grok | Planned / pending verification |
+| Microsoft Copilot | Planned; official inference API integration is not currently supported |
+| DeepSeek | Planned / pending verification |
+| Qwen | Planned / pending verification |
+| Claude | Planned / pending verification |
+| Z.ai | Planned / pending verification |
+| Kimi / Moonshot | Planned / pending verification |
+| Mistral | Planned / pending verification |
+| Perplexity | Planned / pending verification |
 
-### Current provider status
+**Important:** Provider availability in the project roadmap does not mean that live API integration has been completed or verified. Automated provider tests use mocked responses; no external provider is considered live-verified.
 
-| Provider | Implementation | Runtime status |
-|---|---|---|
-| Mock | Implemented | Registered and available for testing |
-| OpenAI API | Adapter and factory implemented | Not registered |
-| Other 10 providers | Planned | Not implemented |
-
-The project currently uses Mock for multi-provider orchestration testing. External provider activation and integration verification are postponed.
-
-A provider listed in the catalog is not necessarily connected or operational.
-
-## Current implementation
+## Technology Stack
 
 ### Backend
+- Python
+- FastAPI
+- SQLAlchemy
+- Pydantic
+- SQLite for development and testing
 
-The backend is built with FastAPI and includes:
-
-- `GET /` — Backend root and version information
-- `GET /api/health` — Backend health check
-- `GET /api/providers` — Registered providers
-- `GET /api/providers/catalog` — Provider catalog
-- `GET /api/providers/lifecycle` — Provider lifecycle information
-- `POST /api/chat` — Single-provider chat
-- `POST /api/chat/multi` — Concurrent multi-provider chat
-
-The backend architecture includes:
-
-- Provider abstraction through `BaseProvider`
-- Provider registration and lookup through `ProviderRegistry`
-- Provider creation through `ProviderFactory`
-- Provider lifecycle validation
-- Pydantic-based request and response schemas
-- Independent result and error handling
-- Shared asynchronous HTTP client infrastructure
-- Centralized network security configuration
-- Structured provider error handling
-
-### Provider registry and lifecycle
-
-The provider registry and lifecycle system supports:
-
-- Provider registration and lookup
-- Provider configuration validation
-- Provider availability checks
-- Runtime lifecycle status reporting
-- Separation between catalog entries and registered providers
-- Mock provider registration without external API credentials
-
-The Mock provider is currently the only registered runtime provider.
-
-### Multi-provider orchestration
-
-The multi-chat endpoint accepts requests targeting between 2 and 5 providers.
-
-Example request:
-
-```json
-{
-  "message": "What is artificial intelligence?",
-  "providers": ["mock", "openai"]
-}
-```
-
-This example demonstrates the request format. Both providers must be registered and available for successful execution.
-
-The backend:
-
-- Runs provider requests concurrently.
-- Keeps each provider result independent.
-- Reports successful and failed requests separately.
-- Returns provider and model information.
-- Provides structured error information.
-- Handles unregistered providers.
-- Handles invalid provider responses.
-- Isolates unexpected provider exceptions.
-- Prevents one provider failure from hiding other results.
-- Preserves compatibility with the existing single-provider chat endpoint.
-
-The endpoint supports a maximum of five providers per request.
-
-### OpenAI integration
-
-The project contains an OpenAI adapter based on the official Responses API.
-
-Implemented capabilities include:
-
-- Configurable API key
-- Configurable model
-- Configurable timeout
-- Optional base URL
-- Shared HTTP client injection
-- Response parsing and validation
-- Provider-specific error handling
-- Secure handling of API credentials
-- `store: false` in Responses API requests
-
-The adapter and factory are implemented, but OpenAI is not currently registered in the active provider registry.
-
-External API activation and integration verification are postponed.
-
-### HTTP and network security
-
-The backend includes shared infrastructure for outbound HTTP communication.
-
-Current implementation focuses on:
-
-- Centralized HTTP client configuration
-- TLS certificate verification
-- Hostname validation
-- DNS validation and secure transport controls
-- Timeout configuration validation
-- Consistent provider transport behavior
-- HTTP client lifecycle management
-- Restricted redirect behavior
-- Controlled retry handling
-- Automated security and transport integration tests
-
-Dependency upgrades should be accompanied by compatibility and security test runs.
-
-## Frontend
-
-The frontend is built using:
-
-- Next.js App Router
+### Frontend
+- Next.js
 - React
 - TypeScript
-- Tailwind CSS
+- Turbopack
 
-The current frontend includes a multi-provider testing and response-comparison interface.
+## Core Features
 
-Implemented functionality includes:
+### AI Provider Management
+- Modular provider architecture
+- Provider configuration structure
+- Centralized provider management
+- Mock-based integration testing
 
-- Dashboard navigation into the multi-provider chat workspace
-- Live registered-provider status on the dashboard
-- A shared, configurable API base URL for the dashboard and chat workspace
-- Provider catalog, lifecycle, and registration information
-- Provider selection with a minimum of 2 and a maximum of 5 providers
-- Concurrent multi-provider request submission
-- Independent provider response cards
-- Per-provider success and failure status
-- Structured error information, including retry metadata when available
-- Loading and request-state handling
-- Chat history within the current page session
-- Clear-chat control
-- Validation of provider metadata and multi-provider API responses
+### Usage Management
+- Usage tracking
+- Spend reservation and accounting
+- Usage-related administrative endpoints
 
-Providers that are listed but not registered can be selected to exercise orchestration and error-isolation behavior. They do not produce real AI responses unless they are implemented, configured, and registered.
+### Administration
+- User management
+- Invitation management
+- Administrative access controls
+- Session revocation after administrator deactivation or demotion
+- Protection against removing the last active administrator
 
-The frontend currently reflects the backend runtime state: Mock is available, while external providers remain planned or inactive.
+Administrator access changes revoke existing sessions on deactivation or demotion. Last-active-admin protection uses database-specific locking. SQLite concurrency behavior has been tested; PostgreSQL has not been live-integration-tested.
 
-Automated frontend checks have passed. Manual end-to-end verification remains part of the pre-beta validation work.
-
-## Technology stack
-
-- **Frontend:** Next.js, React, TypeScript, Tailwind CSS
-- **Backend:** Python, FastAPI, Pydantic, HTTPX, Uvicorn
-- **HTTP transport:** HTTPX and HTTPCore
-- **Testing:** pytest
-- **Tooling:** Git, GitHub, Visual Studio Code
-
-## Repository structure
+## Project Structure
 
 ```text
 AI-UNIVERSE/
 ├── backend/
 │   ├── app/
-│   │   ├── core/
-│   │   │   ├── http_client.py
-│   │   │   └── network_security.py
-│   │   ├── config/
-│   │   ├── providers/
-│   │   │   └── adapters/
-│   │   ├── schemas/
-│   │   └── main.py
-│   ├── tests/
-│   │   ├── test_core/
-│   │   ├── test_api/
-│   │   └── test_providers/
-│   ├── requirements.txt
-│   └── requirements-dev.txt
+│   └── tests/
 ├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   └── app/
-│   ├── package.json
-│   ├── package-lock.json
-│   └── next.config.ts
-├── .gitattributes
-├── .gitignore
-└── README.md
+├── docs/
+├── README.md
+└── ...
 ```
 
-## Run locally
+## Development Status
 
-### Backend
+The project is under active development.
 
-Open PowerShell:
+| Area | Status |
+|---|---|
+| Backend foundation | Implemented |
+| Frontend foundation | Implemented |
+| Provider architecture | In development |
+| Mock provider testing | Available |
+| Administrator controls | Implemented and hardened |
+| Usage and spend management | In development |
+| Production infrastructure | Not completed |
+| External provider verification | Pending |
 
-```powershell
-cd "$HOME\AI-UNIVERSE\backend"
+## Testing
 
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8010
-```
+Latest recorded backend test results:
 
-Backend health:
+- **616 tests passed**
+- **1 test skipped**
+- Ruff checks passed
+- Bandit security checks passed
+- Frontend TypeScript checks passed
+- Frontend lint checks passed
 
-`http://127.0.0.1:8010/api/health`
+The skipped test concerns the unavailable real Redis integration environment.
 
-Interactive API documentation:
+These results describe the current development test environment. They do not constitute production certification, a penetration test, or verification of external provider connectivity.
 
-`http://127.0.0.1:8010/docs`
+## Security and Deployment Notes
 
-### Frontend
+AI UNIVERSE is not production-ready.
 
-Open a second terminal:
+Before any public deployment, the following work remains necessary:
 
-```powershell
-cd "$HOME\AI-UNIVERSE\frontend"
+- Production PostgreSQL and Redis configuration
+- TLS and secure secret management
+- Independent security and penetration testing
+- Authentication and authorization review
+- Multi-factor authentication
+- Rate limiting and abuse protection
+- Monitoring, backups, and incident response procedures
+- Email infrastructure configuration, including SPF, DKIM, and DMARC
+- Independent age-verification controls for the intended 18+ audience
+- Provider-side spending limits and billing safeguards
+- Legal and license review
 
-npm ci
-npm run dev
-```
+API credentials must be handled securely and must never be committed to the repository.
 
-Frontend:
+## Environment Configuration
 
-`http://localhost:3000`
+Use local environment files for development configuration.
 
-The frontend API base URL should point to the local backend:
+Never commit:
 
-```dotenv
-NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010/api
-```
+- API keys
+- Access tokens
+- Passwords
+- Private credentials
+- Local environment files
+- Security review documents
 
-Place this configuration in `frontend/.env.local`. A ready-to-copy template is
-available at `frontend/.env.example`.
+## Running Locally
 
-## Environment configuration
+Backend and frontend setup instructions may evolve during development. Use the dependency manifests and configuration files in their respective directories as the source of truth.
 
-Provider settings are loaded from `backend/.env`. Start from the safe template
-at `backend/.env.example` and fill in only the credentials you are authorized
-to use.
+Do not use production credentials or make paid external API calls during routine development tests.
 
-OpenAI configuration uses the following environment variable names:
+## Intended Audience
 
-```dotenv
-AI_UNIVERSE_OPENAI_ENABLED=false
-AI_UNIVERSE_OPENAI_API_KEY=
-AI_UNIVERSE_OPENAI_MODEL=
-AI_UNIVERSE_OPENAI_TIMEOUT=30
-```
+The intended audience for the eventual product is adults aged 18 and above.
 
-These are example values, not active credentials.
+The current developer preview is for controlled internal testing only.
 
-Important:
+## License
 
-- Never commit `.env` files.
-- Never put API keys in frontend code.
-- Never paste API keys into source files or public issue trackers.
-- Only use credentials with valid authorization from the account owner.
-- Do not activate a provider until its required checks have passed.
+This repository is distributed under the MIT License. See [LICENSE](LICENSE) for details.
 
-## Tests and quality checks
+---
 
-### Backend tests
+**AI UNIVERSE — Multi-AI Command Center**
 
-Run the complete backend test suite:
-
-```powershell
-cd "$HOME\AI-UNIVERSE\backend"
-
-.\.venv\Scripts\python.exe -m pytest
-```
-
-**Latest verified backend test result (November 26, 2026):**
-
-- Total tests: 446
-- Passed: 446
-- Failed: 0
-- Skipped: 0
-
-The test suite includes coverage for:
-
-- API endpoints
-- Provider registry and lifecycle
-- Provider adapters and contracts
-- Multi-provider orchestration
-- HTTP client behavior
-- Network security
-- Secure transport
-- Error handling and retry behavior
-
-The latest test run reported one non-blocking Starlette deprecation warning related to HTTPX compatibility.
-
-### Backend dependency validation
-
-```powershell
-cd "$HOME\AI-UNIVERSE\backend"
-
-.\.venv\Scripts\python.exe -m pip check
-```
-
-### Frontend checks
-
-```powershell
-cd "$HOME\AI-UNIVERSE\frontend"
-
-npm run typecheck
-npm run lint
-npm run build
-```
-
-The TypeScript check, ESLint, and production build completed successfully during the latest frontend validation.
-
-## Security and usage principles
-
-- Keep provider API keys on the backend only.
-- Never commit `.env` files, credentials, or tokens.
-- Do not expose secrets in frontend code or browser responses.
-- Verify TLS certificates for external HTTPS connections.
-- Use explicit and validated timeout settings for outbound requests.
-- Manage shared HTTP clients through their intended application lifecycle.
-- Integrate providers only through authorized official APIs.
-- Respect provider terms, licensing, age requirements, and regional restrictions.
-- Do not silently switch users to paid providers or paid endpoints.
-- Apply authentication, per-user quotas, rate limits, and cost controls before public production use.
-- Do not depend on local model runtimes or user GPUs.
-
-### Age eligibility
-
-AI UNIVERSE is intended exclusively for adults aged 18 and older.
-
-Access restrictions must be implemented and enforced before public availability. Users below the age of 18 are not eligible to use the product.
-
-Provider-specific age requirements and regional restrictions must also be respected.
-
-## Development roadmap
-
-### Stage 1 — Provider Registry and Lifecycle
-
-- Implement provider registration and lookup.
-- Validate provider configuration.
-- Implement provider lifecycle checks.
-- Separate catalog entries from active runtime providers.
-- Support Mock provider registration and testing.
-
-**Status: Completed.**
-
-### Stage 2 — Multi-Provider Backend Orchestration
-
-- Implement concurrent multi-provider requests.
-- Support 2 to 5 providers per request.
-- Isolate individual provider failures.
-- Validate provider responses.
-- Handle unexpected provider exceptions.
-- Preserve the legacy single-provider chat endpoint.
-- Add automated orchestration tests.
-
-**Status: Completed.**
-
-### Stage 3 — Frontend Comparison UI and Automated MVP Validation
-
-- Implement the multi-provider comparison interface.
-- Present independent provider responses.
-- Display loading, success, and error states.
-- Validate frontend and backend API integration.
-- Complete frontend TypeScript, lint, and production-build checks.
-- Validate provider selection and response parsing.
-
-**Status: Implementation completed.**
-
-Manual end-to-end testing and production-readiness checks remain outstanding before a public beta can be considered.
-
-### Future development
-
-- Perform manual end-to-end testing across the frontend and backend.
-- Review authentication and access-control requirements.
-- Review rate limits, per-user quotas, and cost controls.
-- Complete privacy, security, age, licensing, and regional-policy reviews.
-- Verify official API availability and requirements.
-- Activate eligible external providers when integration work resumes.
-- Test multi-provider requests with real services.
-- Implement persistent chat history.
-- Prepare production deployment.
-- Conduct a public beta readiness review.
-
-External provider activation is intentionally postponed and is not a requirement for completing the current three implementation stages.
-
-## Project information
-
-- **Name:** AI UNIVERSE
-- **Type:** Multi-AI platform
-- **Status:** Active development
-- **Target audience:** Adults aged 18 and older
-- **Repository:** https://github.com/MehrbodDev/AI-UNIVERSE
+*Built by MeHrBoD.*
